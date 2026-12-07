@@ -32,7 +32,7 @@ const EXCEPTIONS = [
   { match: "span.vc-spinner: a rounded corner, 50%", reason: "Vici 2.0's own loading spinner, from vici/dist unchanged" },
 ];
 
-const SKIP_DIRS = new Set(["vici", "vendor", "tests", "tools", "node_modules", ".git", ".github"]);
+const SKIP_DIRS = new Set(["vici", "vendor", "tests", "tools", "node_modules", ".git", ".github", ".ci"]);
 const KINDS = { ".css": "css", ".html": "html", ".svg": "svg", ".js": "js", ".mjs": "js" };
 
 // ------------------------------------------------------------------------------- 1. round CSS

@@ -99,6 +99,17 @@ function firstView() {
   need(shown(turn) && inside(turn) && shown(document.getElementById("btn-next")), "the decision bar is not in view");
   const byline = document.querySelector(".vc-screen__foot .vc-byline");
   need(shown(byline) && inside(byline), "the byline is not in the screen's foot, in view");
+  // The guide explains every key figure and ends in a timed presenter's script.
+  const guide = document.querySelector("dialog.vc-guide[data-vc-guide-auto]");
+  need(guide, "the guide does not open on start (data-vc-guide-auto)");
+  const chapters = [...(guide?.querySelectorAll(".vc-guide__chapter") ?? [])];
+  const guideText = chapters.map((c) => c.textContent).join(" ");
+  for (const s of document.querySelectorAll(".vc-figures .vc-stat")) need(guideText.includes(s.dataset.vcKpi), `the guide does not explain the key figure ${s.dataset.vcKpi}`);
+  const last = chapters[chapters.length - 1];
+  const times = [...(last?.querySelectorAll(".vc-guide__time") ?? [])].map((t) => Number(t.textContent.match(/(\d+) min/)?.[1]));
+  const total = times.reduce((a, b) => a + b, 0);
+  const promised = Number(last?.textContent.match(/(\w+) minutes in all/)?.[1] === "seven" ? 7 : NaN);
+  need(last?.dataset.vcChapter === "present" && times.length === window.dispatchLab.steps.length && times.every((t) => t > 0) && total === promised, `the guide does not end in a timed script for every step (${times.join("+")} = ${total} min, ${promised} promised)`);
   return out;
 }
 
@@ -114,7 +125,7 @@ async function firstViewMode(browser, server) {
     await page.screenshot({ path: path.join(dir, `first-view-${map}-${theme}.png`) });
     for (const g of got) fail(`${map}, ${theme}: ${g}`);
     for (const e of errors) fail(`${map}, ${theme}: console: ${e}`);
-    console.log(`${got.length || errors.length ? "FAIL" : "PASS"}  ${map}, ${theme}: band, claim, four figures top right, Exhibit 1, decision bar, byline; no page scroll`);
+    console.log(`${got.length || errors.length ? "FAIL" : "PASS"}  ${map}, ${theme}: band, claim, four figures top right, Exhibit 1, decision bar, byline; no page scroll; the guide explains the figures and ends in a timed script`);
     await ctx.close();
   }
   // Control: the same measure must fail where the page scrolls and a figure is gone.

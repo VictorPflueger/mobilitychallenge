@@ -17,10 +17,10 @@ if (!existsSync(checker)) {
   process.exit(1);
 }
 
-const SKIP = new Set(["vici", "tests", "node_modules", ".git", "history", "tools"]);
+const SKIP = new Set(["vici", "tests", "node_modules", "history", "tools"]);
 function pages(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    if (e.isDirectory()) return SKIP.has(e.name) ? [] : pages(path.join(dir, e.name));
+    if (e.isDirectory()) return SKIP.has(e.name) || e.name.startsWith(".") ? [] : pages(path.join(dir, e.name));
     return e.name.endsWith(".html") ? [path.join(dir, e.name)] : [];
   });
 }

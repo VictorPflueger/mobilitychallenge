@@ -1,20 +1,20 @@
-# Dispatch Lab — T-Brain Mobility Challenge
+# Dispatch Lab: T-Brain Mobility Challenge
 
 Dispatch Lab runs the T-Brain Mobility Challenge in the browser, on two of its maps: Köln, with 36 trains and 108 timetabled stops, and Neu-Frankfurt, with 19 trains and 59 stops. Each is simulated and scored step by step under the challenge's baseline and a planner, and measured against the leaderboard's current best of −37,374, a figure from the project brief. The challenge comes from Deutsche Telekom's Group Technology and T-Systems International, for the Deutsche Telekom data scientist community, and is built on the Flatland railway simulator.
 
-The page opens on Köln; a switch in the header changes the map, and each map has its own runs, guide and story. **Malfunctions**, a switch beside the runs, shows both runs again with the challenge's malfunctions on: trains break down at random, the same breakdowns in both runs, as the challenge's loader makes them when asked. A guide explains the challenge to someone who has never heard of it: it opens on the first visit, and any time from "How it works".
+The page is an exhibit in six steps: the challenge, the baseline's jam, its score, the planner, the planner against the best, and a decision (switch the challenge's malfunctions on, or leave them off). It opens on Köln; a switch in the band changes the map, and each map has its own runs, guide and story. **Malfunctions**, a switch beside the runs, shows both runs again with the challenge's malfunctions on: trains break down at random, the same breakdowns in both runs, as the challenge's loader makes them when asked. Nothing moves on by itself: a step opens on a click, a key or a clicker, and the page waits there. A guide, How it works, explains the challenge to someone who has never heard of it, explains every key figure and ends in a timed presenter's script: it opens once per browser tab, and any time from the band.
 
 **Live:** https://victorpflueger.github.io/mobilitychallenge/ (Köln; Neu-Frankfurt: `?map=frankfurt`)
 
-Static website on the `gh-pages` branch, no backend, no build step, nothing loaded from other sites. It looks like the rest of Victor Pflüger's work: the shell of Rebate Hunter on his design system Vici (v1.0.0), in a light and a dark theme. The challenge itself (Python, flatland-rl) lives on `main`, which this branch leaves untouched.
+**Version 2.0.0**, rebuilt on Vici 2.0, Victor Pflüger's design system, copied unchanged from ViciDesign at commit `bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235` (Vici's package version 2.0.0), in a light and a dark theme. Static website on the `gh-pages` branch, no backend, nothing loaded from other sites; the page needs no build step (`tools/build-page.mjs` writes Köln's claim and guide into `index.html` ahead of time, so they read without JavaScript). The challenge itself (Python, flatland-rl) lives on `main`, which this branch leaves untouched. `DEMO_SCRIPT.md` is the presenter's script.
 
 ---
 
 ## What it shows
 
-**The guide**, in seven short chapters, told on the map on screen: the challenge (get every train through a busy rail hub, on time, for as few penalty points as possible), the network (a railway made of grid cells, with the real map drawn small), the timetables (every train has a window at each station, with a real example), the decisions (one command per train per step, and what happens when trains meet), the score (the penalties and what they cost, as the challenge's code sets them for the map, when they count, and the best score any dispatcher can reach there), the results, and how to read the page. Every figure in it but the leaderboard's, which comes from the brief, is computed from the scenario, the challenge's rules or the runs, and all of them are checked (`tests/guide.mjs`).
+**The guide**, How it works, in eight short chapters, told on the map on screen: the challenge (get every train through a busy rail hub, on time, for as few penalty points as possible), the network (a railway made of grid cells, with the real map drawn small), the timetables (every train has a window at each station, with a real example), the decisions (one command per train per step, and what happens when trains meet), the score (the penalties and what they cost, as the challenge's code sets them for the map, when they count, and the best score any dispatcher can reach there), the results, and how to present the page in seven minutes. Every figure in it but the leaderboard's, which comes from the brief, is computed from the scenario, the challenge's rules or the runs, and all of them are checked (`tests/guide.mjs`).
 
-The page plays each run back on the network map (play, step, seek, three speeds; every train moves at its own speed, and a standing train stays at the centre of its cell), with the score, the trains that arrived and the stops served at every step. With malfunctions on, a broken-down train is drawn hatched. Under the tracks, the grid of square cells the railway is laid out on shows faintly; **Grid**, beside the map's views, switches it off and on, and the browser remembers the choice. **The Story tab**, open first, tells each run in a few moments worth watching (the first collision, the gridlock, the longest wait, the first stop served, the last arrival …), each of which jumps to its step and rings its train on the map, and says why the run scores what it scores. A line under the map's title says what is going on at the step on screen: a gridlock, trains held back, trains waiting at their entry, all trains arrived. The other tabs hold the score's breakdown and its course, the timetable each train actually ran, a log of events that jumps to its step, and the method. The map, run and step on screen live in the address, so a moment can be shared as a link, e.g. `?map=frankfurt&run=baseline&step=600` or `?map=koeln&run=optimized&step=400`; the address always names the map, and one that names none opens Köln. With malfunctions on it says so too: `?map=koeln&malfunctions=on&run=optimized&step=400`.
+**The story** runs along the band's stepper, six steps per map. Each step has a claim with its figure marked, the four key figures (score, against the best, trains arrived, stops served) for the run and step on screen, the network map as Exhibit 1 with its source line, and a decision bar that says what comes next. **Next** glides the map to the step's moment in at most four seconds and stops there; a click on the stepper, Back and reduced motion jump at once. The last step asks the decision: "Switch breakdowns on" turns the challenge's malfunctions on, "Leave them off" keeps the page as it is. Between steps the map can be stepped and sought by hand (one step back or forward, or the slider), and either run picked; every train moves at its own speed, and a standing train stays at the centre of its cell. With malfunctions on, a broken-down train is drawn hatched. Under the tracks, the grid of square cells the railway is laid out on shows faintly; **Grid**, beside the map's views, switches it off and on for the page on screen. **The Story tab**, open first, tells each run in a few moments worth watching (the first collision, the gridlock, the longest wait, the first stop served, the last arrival …), each of which jumps to its step and rings its train on the map, and says why the run scores what it scores. A line under the map's title says what is going on at the step on screen: a gridlock, trains held back, trains waiting at their entry, all trains arrived. The other tabs hold the score's breakdown and its course, the timetable each train actually ran, a log of events that jumps to its step, and the method. The map, the story's step, the run and the step of the simulation live in the address, so a moment can be shared as a link, e.g. `?map=koeln&story=2` (the baseline's jam), `?map=frankfurt&run=baseline&step=600` or `?map=koeln&run=optimized&step=400`; the address always names the map, and one that names none opens Köln. With malfunctions on it says so too: `?map=koeln&malfunctions=on&story=6`. The page keeps nothing in the browser but Vici's own two marks: the theme chosen and that the guide was seen in this tab.
 
 The score is the sum of penalties, so zero is perfect. The challenge scales its penalties to the length of the map's episode, so the two maps' scores cannot be compared with each other.
 
@@ -127,8 +127,12 @@ Seed 1, the page's, was fixed before any result was seen; from the best, it is t
                                     figures computed from the scenario, the rules and the runs
             │
             ▼
- js/ui/       map (SVG on Vici's honeycomb), KPI tiles, control bar, Story/Score/Trains/Events/
-              Method, the guide and its drawings
+ js/steps.js  the story's six steps: claim, figure, run, moment, tab, decision bar
+            │
+            ▼
+ js/ui/       map (SVG on a grid of square cells), key figures, controls, Story/Score/Trains/
+              Events/Method, the guide's chapters and their drawings; Vici's vici.js runs the
+              band, the stepper's keys, the guide dialog and the theme
 ```
 
 When the page opens it reads the map from the address (`?map=frankfurt` or `?map=koeln`; Köln without one, or with one it does not know) and whether malfunctions are on (`malfunctions=on`), simulates that map's two runs itself (well under a second on either map) and shows "same score as the Python runner" next to each score that matches the map's `reference.json` to the last digit; a banner would say so if one did not. The baseline runs live in the browser. The optimized run replays recorded actions: `PlannerController v2` plans them in Python before the first step, and the browser's engine then simulates and scores those actions like any other; the few stops the Python run booked in hash order it books where `reference.json` says Python did (see Köln above). The map switch loads the other map's page, its address naming the map, and keeps the run on screen.
@@ -161,14 +165,18 @@ git worktree add ../mobilitychallenge-pages gh-pages
 - **The hash seed.** The Python tools run under `PYTHONHASHSEED=0`, the seed the plans record, and refuse to run without a fixed one: the reward function books a stop the train reached on two of its listed platforms in Python's hash order. The exporter records every such stop in `reference.json`; `tests/engine.mjs` checks that the engine books exactly those stops, each where the record says, that the record's value for every platform is what the engine books there, and that the scores the page says the run can have are exactly the engine's when every group of stops one interpreter books alike is booked at one of its platforms.
 - **The words.** `tests/story.mjs` holds every figure and moment of the Story tab and the map's situation line, on both maps, against facts worked out from the Python traces alone (arrivals, collisions, the gridlock's first step, stops served and passed, the longest wait, the trains done as they enter; with malfunctions, the breakdowns, read off the traces' malfunction counters, and every breakdown the Events tab lists, with its train, step, length and place); `tests/guide.mjs` holds every figure in both guides against the scenario file, the penalties as the challenge's own code sets them for the map, the floor as `tools/score_floor.py` computes it on flatland's rail, and the same traces (when each penalty is booked, trains turning round at the Hauptbahnhof, every train of Köln's optimized run setting off and arriving), and the leaderboard's −37,374 as the brief gives it.
 - **The motion.** `tests/glide.mjs` holds the map's drawing against the Python traces of all four runs: no train Python moves is drawn standing (except while it inches forward inside one cell between two halts), a standing train stays at the centre of its cell, a train running steadily at half speed (Neu-Frankfurt's S-Bahns, Köln's local trains) moves exactly half a cell per step and a full-speed train a cell per step through cell centres; the old drawing, which held a train still in every step it stayed in its cell, even while it moved more slowly than a cell per step, fails these checks.
-- **The page.** Chromium suites (Playwright) for the main flows, the guide and the Story tab, the map switch and the default map, every viewport from 1920 × 1080 to 320 × 640 on both maps (both guides' seven chapters at each, their drawings' words 10 px or larger), contrast in both themes, Vici's files and its hexagon rule (nothing round).
+- **The page.** Chromium suites (Playwright) for the main flows, the stepper, Next's glide, the guide and the Story tab, the map switch and the default map, every viewport from 1920 × 1080 to 320 × 640 on both maps (the guides' eight chapters at each, their drawings' words 10 px or larger, every target 40 px or more), contrast in both themes, Vici's files at the pinned commit, and Vici 2.0's square rule (every box square).
+- **Vici's own checks.** Vici's page check (`check-page.mjs`) passes on every page, Vici's guide test (`check-guide-render.mjs`) passes against the served page, and the first view at 1280 × 720 holds the exhibit's parts on both maps and themes (`tests/exhibit.mjs`).
+- **Nothing moves on by itself.** `tests/idle.mjs` opens every step of both maps, without and with malfunctions, as a person would, and leaves each 30 seconds untouched: the step, the run, the moment and every train stay where they were, nothing animates and nothing counts down. A planted timer that presses Next is caught.
+- **The case.** `tests/case-unchanged.mjs` holds the engine, the controllers, the simulation, the data, the Python traces and tools byte for byte to gh-pages before the rebuild, and every test file of that version to this one: none deleted or skipped.
 
 ## Files
 
 ```
 index.html, favicon.svg, .nojekyll   the page (strict Content Security Policy: everything from this site)
-css/            style.css (shell), components.css, map.css, panel.css, modals.css, guide.css
-js/             main.js (start, playback, the map switch), maps.js (the maps), sim.js,
+css/            style.css (the exhibit on Vici's frame), components.css, map.css, panel.css, guide.css
+js/             main.js (start, the story's steps, Next's glide, the map switch), steps.js (the
+                story), guide-html.js (the guide's chapters as HTML), maps.js (the maps), sim.js,
                 glide.js (where the map draws a train between steps), network.js (names, track
                 drawing), runs.js, story.js (a run's facts, moments, situation), guide-content.js
                 (the guide's text), floor.js (the best score any dispatcher can reach), hashorder.js
@@ -177,12 +185,15 @@ js/engine/      env.js, rail.js, motion.js, py.js
 js/controllers/ ordered.js, replay.js
 js/ui/          map.js, kpis.js, controls.js, panel.js, charts.js, guide.js, diagrams.js
 data/<map>/     each map, its plan, the Python scores (frankfurt, koeln)
-vici/           Vici v1.0.0, unchanged (tests/vici-files.mjs)
-tools/          maps.py (the maps), export_fixtures.py, check_plan.py, score_floor.py (the floor,
+vici/           Vici 2.0's dist/ and assets/, unchanged, at the pinned commit (tests/vici-files.mjs)
+tools/          build-page.mjs (Köln's claim and guide into index.html; --check for CI),
+                page-model.mjs, maps.py (the maps), export_fixtures.py, check_plan.py, score_floor.py (the floor,
                 on flatland's rail), malfunction_test.py (both runs with malfunctions over many seeds)
 tests/          the checks, and fixtures/<map>/ (the Python traces and the rules, used by the tests only)
-DESIGN.md       colour grammar, layout, deviations from Vici and Rebate Hunter
+DESIGN.md       the exhibit on Vici 2.0: colour grammar, layout, where the page adds to Vici
 TECH_NOTES.md   the engine port, Python semantics, the controllers, the floor, verification log
+DEMO_SCRIPT.md  the presenter's script, seven minutes in six steps
+history/        GATES.md, the rebuild's gates and their evidence
 ```
 
 ## Limits
@@ -203,10 +214,10 @@ A card for `data/prototypes.js` in VictorPflueger/VIP, if you want it listed:
     name: "Dispatch Lab",
     kind: "prototype",
     subtitle: "T-Brain Mobility Challenge",
-    description: "Two rail scenarios of the challenge, Köln and Neu-Frankfurt, simulated in your browser: from the challenge's baseline, which jams, to a planner that gets every train to its destination without a collision.",
+    description: "The challenge's Köln and Neu-Frankfurt rail networks, simulated in your browser in six steps: the challenge's baseline jams, a planner gets every train to its destination without a collision, and beats the leaderboard's best.",
     url: "https://victorpflueger.github.io/mobilitychallenge/",
     icon: "flag",
-    tags: ["Optimization", "Rail"],
+    tags: ["Optimisation", "Rail"],
     note: "Runs in your browser, no data leaves it. The scenarios are the challenge's own maps.",
   },
 ```

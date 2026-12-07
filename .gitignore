@@ -1,3 +1,6 @@
 # Python caches of tools/ (the page loads nothing from there)
 __pycache__/
 *.pyc
+
+# Checkouts the CI workflow makes (the challenge, ViciDesign at the pin)
+.ci/
