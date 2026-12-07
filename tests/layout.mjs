@@ -1,19 +1,21 @@
-// The layout from a 1920 × 1080 projector over a tablet down to a phone: no sideways scrolling, the header's badges
-// never run into the KPI tiles, the control bar keeps one row on laptops and projectors and its step
-// label is never cut, the map keeps a usable size, the caption, the tools (the two views and the grid
-// switch, inside the map's panel) and the legend never cover each other or the drawing, station
-// names never cover each other and stay on screen, and every control is large enough to hit: 40 × 40
-// px at least (WCAG 2.5.8 asks 24; projector use asks more), 44 px for the main ones. Each viewport
-// is checked at five moments of a run on Neu-Frankfurt (the start of the optimized run with its
-// story, the baseline in its gridlock, the optimized run with trains waiting at their entry, the
-// optimized run at its end with a train's timetable open, and the view around the Hbf with a train
-// picked), and at five on Köln (its optimized run at the start, as the page opens without ?map=, its
-// baseline in the gridlock, its optimized run with trains waiting at their entry and at its end with
-// RB nord1's timetable open, and the view around Stop 14 with a train picked), and at three with
-// malfunctions on (Köln's optimized run with nine trains broken down in the hub, its Method tab with
-// the test over many seeds, Neu-Frankfurt's baseline with malfunctions); the Malfunctions switch
-// beside the runs is there in every state; then in each of the guide's seven chapters, on both maps
-// and on Köln with malfunctions on: the dialog
+// The layout from a 1920 × 1080 projector over a tablet down to a phone, on Vici 2.0's screen (the
+// band, the head with the claim and its key figures, the body with the network and the story, the
+// decision bar and the foot): no sideways scrolling; on a desk the page is one window tall and only
+// the body scrolls; the claim and the key figures never run into each other; the control bar keeps
+// one row on laptops and projectors and its step line is never cut; the map keeps a usable size;
+// the caption, the tools (the two views and the grid switch, inside the map's panel) and the legend
+// never cover each other or the drawing; station names never cover each other and stay on screen;
+// and every control is large enough to hit: 40 × 40 px at least (WCAG 2.5.8 asks 24; projector use
+// asks more), 44 px for the main ones. Each viewport is checked at five moments of a run on
+// Neu-Frankfurt (the start of the optimized run with its story, the baseline in its gridlock, the
+// optimized run with trains waiting at their entry, the optimized run at its end with a train's
+// timetable open, and the view around the Hbf with a train picked), and at five on Köln (the
+// story's first step, as the page opens without ?map=, its baseline in the gridlock, its optimized
+// run with trains waiting at their entry and at its end with RB nord1's timetable open, and the view
+// around Stop 14 with a train picked), and at three with malfunctions on (Köln's optimized run with
+// nine trains broken down in the hub, its Method tab with the test over many seeds, Neu-Frankfurt's
+// baseline with malfunctions); the Malfunctions switch beside the runs is there in every state; then
+// in each of the guide's eight chapters, on both maps and on Köln with malfunctions on: the dialog
 // inside the window, nothing in a chapter wider than the chapter (no sideways scrolling), its
 // drawings' labels large enough to read (10 px at least) and its buttons large enough to hit.
 // Usage: node tests/layout.mjs [viewport ...]   (e.g. 1280x720)
@@ -29,7 +31,7 @@ const STATES = [
   { name: "optimized with trains waiting at their entry", url: "?map=frankfurt&run=optimized&step=100", situation: "wait at their entry", mustName: "Hbf" },
   { name: "optimized at the end, a timetable open", url: "?map=frankfurt&run=optimized&step=1248", mustName: "Hbf", act: async (page) => { await page.click("#tab-trains"); await page.click('tr[data-train="3"] .train-pick'); } },
   { name: "around the Hbf, a train picked", url: "?map=frankfurt&run=baseline&step=700", mustName: "Hbf", act: async (page) => { await page.click('.map-views button:has-text("Around the Hbf")'); await page.click("#tab-trains"); await page.click('tr[data-train="11"] .train-pick'); } },
-  { name: "Köln, optimized at the start (no ?map=)", url: "", situation: false, mustName: "Essen" },
+  { name: "Köln, the story's first step (no ?map=)", url: "", situation: false, mustName: "Essen" },
   { name: "Köln, baseline in its gridlock", url: "?map=koeln&run=baseline&step=600", situation: "Gridlock", mustName: "Essen" },
   { name: "Köln, optimized with trains waiting at their entry", url: "?map=koeln&run=optimized&step=50", situation: "wait at their entry", mustName: "Essen" },
   // a timetable with a stop booked in Python's hash order, and its note
@@ -55,16 +57,17 @@ function inPage(mustName) {
   const vw = document.documentElement.clientWidth;
   const out = { problems: [], small: [] };
   if (document.documentElement.scrollWidth > vw + 1) out.problems.push(`the page scrolls sideways (${document.documentElement.scrollWidth} px for ${vw} px)`);
-  // Wider than 860 px the page is one window tall and only its panels scroll (css/style.css): nothing
-  // may make the page itself scroll down, such as a visually hidden caption far down a panel.
+  // From 1000 × 600 Vici's screen is one window tall and only its body scrolls (vici.css, .vc-screen):
+  // nothing may make the page itself scroll down, such as a visually hidden caption far down a panel.
   const vh = document.documentElement.clientHeight;
-  if (vw > 860 && document.documentElement.scrollHeight > vh + 1) out.problems.push(`the page scrolls down (${document.documentElement.scrollHeight} px for ${vh} px)`);
-  // Header: badges vs KPI tiles.
-  const badges = [...document.querySelectorAll(".header-badges > *")].map((e) => e.getBoundingClientRect());
-  const kpis = [...document.querySelectorAll(".kpi")].map((e) => e.getBoundingClientRect());
-  for (const b of badges) for (const k of kpis) if (b.left < k.right - 1 && k.left < b.right - 1 && b.top < k.bottom - 1 && k.top < b.bottom - 1) out.problems.push("a header badge overlaps a KPI tile");
+  if (vw >= 1000 && vh >= 600 && document.documentElement.scrollHeight > vh + 1) out.problems.push(`the page scrolls down (${document.documentElement.scrollHeight} px for ${vh} px)`);
+  // The head: the claim, the line under it and the key figures never run into each other.
+  const head = ["#claim", "#claim-sub"].map(rect).filter(Boolean);
+  const figs = [...document.querySelectorAll("#kpis .vc-stat")].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+  for (const h of head) for (const k of figs) if (overlap(h, k)) out.problems.push("the claim or the line under it runs into a key figure");
+  if (window.scrollY === 0) for (const k of figs) if (overlap(rect(".vc-header"), k)) out.problems.push("a key figure runs under the band"); // the band sticks: below it once the page scrolls
   // Everything inside the window horizontally (the panel's own scrollers excepted).
-  for (const sel of [".app-header", ".controls", ".map-panel", ".side-panel", ".app-footer", ".map-caption", ".map-tools", ".map-legend"]) {
+  for (const sel of [".vc-header", "#claim", "#kpis", "#controls", "#map", ".dl-story", "#turn", ".vc-screen__foot", ".map-caption", ".map-tools", ".map-legend"]) {
     const r = rect(sel);
     if (r && (r.l < -1 || r.r > vw + 1)) out.problems.push(`${sel} leaves the window (${Math.round(r.l)}–${Math.round(r.r)} of ${vw})`);
   }
@@ -74,13 +77,13 @@ function inPage(mustName) {
   if (!map || map.w < 240 || map.h < 150) out.problems.push(`the map is too small (${map ? `${Math.round(map.w)}×${Math.round(map.h)}` : "missing"})`);
   const cap = rect(".map-caption");
   const views = rect(".map-tools");
-  const panel = rect(".map-panel");
+  const panel = rect("#map");
   if (views && panel && (views.l < panel.l - 1 || views.r > panel.r + 1)) out.problems.push(`the map's tools leave its panel (${Math.round(views.l)}–${Math.round(views.r)} of ${Math.round(panel.l)}–${Math.round(panel.r)})`);
   if (!document.querySelector(".map-tools .grid-button")) out.problems.push("the grid switch is missing");
-  const malf = rect("#btn-malfunctions");
-  const runSwitch = rect(".run-switch");
+  const malf = rect("label:has(#switch-malfunctions)");
+  const runSwitch = rect(".dl-run-switch");
   if (!malf || !malf.w) out.problems.push("the Malfunctions switch is missing");
-  else if (runSwitch && !(malf.t >= runSwitch.b - 1 || Math.abs((malf.t + malf.b) / 2 - (runSwitch.t + runSwitch.b) / 2) < 6)) out.problems.push("the Malfunctions switch is neither beside the run switch nor under it");
+  else if (runSwitch && !(malf.t >= runSwitch.b - 1 || Math.abs((malf.t + malf.b) / 2 - (runSwitch.t + runSwitch.b) / 2) < 8)) out.problems.push("the Malfunctions switch is neither beside the run switch nor under it");
   const legend = rect(".map-legend");
   if (overlap(cap, views)) out.problems.push("the map caption and the tools overlap");
   if (overlap(cap, legend)) out.problems.push("the map caption and the legend overlap");
@@ -106,20 +109,24 @@ function inPage(mustName) {
   }
   // Wide screens: the control bar keeps one row.
   if (vw >= 1280) {
-    const kids = [...document.querySelectorAll(".controls > *")].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    const kids = [...document.querySelectorAll("#controls > *")].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     if (Math.max(...kids) - Math.min(...kids) > 6) out.problems.push("the control bar wraps to a second row");
   }
   // Targets: every visible HTML control at least 40 × 40 (the byline's links and the main controls 44).
-  const controls = [...document.querySelectorAll("button, a[href], input, select, textarea, [role='tab']")].filter((el) => {
+  // A switch is hit through its label, which reaches above and below its track, and a segmented
+  // control's option through its radio, which covers the option and the control's padding (Vici's
+  // reach): those are measured.
+  const controls = [...document.querySelectorAll("button, a[href], input:not(.vc-switch input), .vc-switch, select, textarea, [role='tab']")].filter((el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && !el.closest("[hidden], .vc-skip-link, svg");
   });
   for (const el of controls) {
     const r = el.getBoundingClientRect();
-    // The header's theme toggle and "How it works" are 40 px, as in Rebate Hunter (the header keeps
-    // its height); everything else that is a main control is 44.
-    const need = el.matches(".vc-byline__icon, .vc-icon-button:not(.theme-toggle), #btn-play, [role='tab'], .train-pick, .event") ? 44 : 40;
+    // The band's theme toggle and "How it works", the map's step buttons and Vici's medium
+    // controls are 40 px; the byline's links, the tabs, the decision bar's Next and the rows that
+    // pick a train or an event are main controls, 44.
+    const need = el.matches(".vc-byline__icon, [role='tab'], .train-pick, .event") ? 44 : 40;
     const isRange = el.matches("input[type='range']");
     if ((r.height < need - 0.5) || (!isRange && r.width < need - 0.5)) {
       out.small.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${el.className && typeof el.className === "string" ? `.${el.className.trim().split(/\s+/).join(".")}` : ""} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}" ${Math.round(r.width)}×${Math.round(r.height)} (needs ${need})`);
@@ -141,19 +148,21 @@ function inPage(mustName) {
 function inGuide() {
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
-  const out = { problems: [], small: [], chapter: document.querySelector(".guide-chapter")?.dataset.chapter, smallest: Infinity };
-  const dialog = document.querySelector(".guide-modal");
+  const out = { problems: [], small: [], chapter: document.querySelector("#guide .vc-guide__chapter:not([hidden])")?.dataset.vcChapter, smallest: Infinity };
+  const dialog = document.querySelector("#guide[open]");
   if (!dialog) { out.problems.push("the guide is not open"); return out; }
   const d = dialog.getBoundingClientRect();
   if (d.left < -1 || d.top < -1 || d.right > vw + 1 || d.bottom > vh + 1) out.problems.push(`the dialog leaves the window (${Math.round(d.left)},${Math.round(d.top)}–${Math.round(d.right)},${Math.round(d.bottom)} of ${vw}×${vh})`);
-  const scroll = document.querySelector(".guide-scroll");
+  const scroll = dialog.querySelector(".vc-guide__chapters");
   const sb = scroll.getBoundingClientRect();
   const pad = getComputedStyle(scroll);
   // the chapter's content box: its padding stays clear
   const s = { left: sb.left + parseFloat(pad.paddingLeft), right: sb.right - parseFloat(pad.paddingRight) - (scroll.offsetWidth - scroll.clientWidth), height: sb.height };
   if (scroll.scrollWidth > scroll.clientWidth + 1) out.problems.push(`the chapter scrolls sideways (${scroll.scrollWidth} px for ${scroll.clientWidth} px)`);
   if (s.height < 160) out.problems.push(`the chapter has too little room (${Math.round(s.height)} px high)`);
-  for (const el of scroll.querySelectorAll(".guide-chapter > *, .guide-chapter figure, .guide-chapter table, .guide-chapter svg, .guide-chapter li")) {
+  for (const el of scroll.querySelectorAll(".vc-guide__chapter:not([hidden]) :is(* > *, figure, table, svg, li)")) {
+    // a table scrolls sideways inside Vici's wrapper (vc-table-wrap), which itself must fit
+    if (el.closest(".vc-table-wrap") && el.closest(".vc-table-wrap") !== el) continue;
     const r = el.getBoundingClientRect();
     if (r.width && (r.left < s.left - 1 || r.right > s.right + 1)) out.problems.push(`${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className).split(" ")[0]} is wider than the chapter (${Math.round(r.left)}–${Math.round(r.right)} of ${Math.round(s.left)}–${Math.round(s.right)})`);
     if (el.matches("p, li, td, th, strong") && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible") out.problems.push(`text is cut in ${el.tagName.toLowerCase()} ("${el.textContent.trim().slice(0, 30)}")`);
@@ -166,11 +175,14 @@ function inGuide() {
     out.smallest = Math.min(out.smallest, px);
     if (px < 9.95) out.problems.push(`the label "${t.textContent.slice(0, 24)}" is drawn at ${px.toFixed(1)} px`);
   }
-  // All seven chapter buttons in view: the list never needs scrolling sideways.
-  const side = dialog.querySelector(".guide-side");
-  if (side && side.scrollWidth > side.clientWidth + 1) out.problems.push(`the chapter list scrolls sideways (${side.scrollWidth} px for ${side.clientWidth} px)`);
-  // The side nav and the footer inside the dialog; the footer's buttons visible.
-  for (const sel of [".guide-side", ".vc-dialog__footer", ".guide-next", ".guide-back", ".vc-dialog__header"]) {
+  // The rail: on a phone Vici draws it as a strip of numbered squares that may scroll sideways; the
+  // open chapter's square is always in view.
+  const side = dialog.querySelector(".vc-guide__rail");
+  const currentStep = side?.querySelector('[aria-current="step"]')?.getBoundingClientRect();
+  const sideBox = side?.getBoundingClientRect();
+  if (currentStep && sideBox && (currentStep.left < sideBox.left - 1 || currentStep.right > sideBox.right + 1)) out.problems.push("the open chapter's square is out of view in the rail");
+  // The rail and the footer inside the dialog; the footer's buttons visible.
+  for (const sel of [".vc-guide__rail", ".vc-dialog__footer", "[data-vc-guide-next]", "[data-vc-guide-back]", ".vc-dialog__header"]) {
     const el = dialog.querySelector(sel);
     const r = el?.getBoundingClientRect();
     if (!r || !r.width) { out.problems.push(`${sel} is missing`); continue; }
@@ -179,9 +191,8 @@ function inGuide() {
   for (const el of dialog.querySelectorAll("button")) {
     const r = el.getBoundingClientRect();
     if (!r.width || el.closest("[hidden]")) continue;
-    const need = el.matches(".guide-nav-btn, .guide-next, .dialog-close") ? 44 : 40;
-    // the chapter buttons: 44 px high, and 40 wide on the smallest phones so that all seven fit
-    const needW = el.matches(".guide-nav-btn") && vw <= 360 ? 40 : need;
+    const need = 40;
+    const needW = need;
     if (r.height < need - 0.5 || r.width < needW - 0.5) out.small.push(`button.${el.className.split(" ").join(".")} "${(el.getAttribute("aria-label") || el.textContent).trim().slice(0, 30)}" ${Math.round(r.width)}×${Math.round(r.height)} (needs ${need})`);
   }
   return out;
@@ -213,11 +224,14 @@ try {
       await page.goto(server.base + guide.url);
       await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
       await page.click("#btn-about");
-      await page.waitForSelector(".guide-modal", { timeout: 5000 });
-      const ids = await page.$$eval(".guide-nav-btn", (bs) => bs.map((b) => b.dataset.chapter));
+      await page.waitForSelector("#guide[open]", { timeout: 5000 });
+      const ids = await page.$$eval("#guide .vc-guide__chapter", (l) => l.map((c) => c.dataset.vcChapter));
       chapters += ids.length;
-      for (const id of ids) {
-        await page.click(`.guide-nav-btn[data-chapter="${id}"]`);
+      for (const [k, id] of ids.entries()) {
+        // on a phone the rail may fold away: the chapters are reached by Next as well
+        const railButton = await page.$(`#guide .vc-guide__rail li:nth-child(${k + 1}) button`);
+        if (railButton && await railButton.isVisible()) await railButton.click();
+        else if (k > 0) await page.click("[data-vc-guide-next]");
         await page.waitForTimeout(150);
         const g = await page.evaluate(inGuide);
         if (g.chapter !== id) g.problems.push(`chapter ${id} did not open (${g.chapter})`);

@@ -178,8 +178,11 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
     const hh = r.height / ppu;
     shown = [box[0] - (w - box[2]) / 2, box[1] - (hh - box[3]) / 2, w, hh];
     // The grid layer fills the panel (css/map.css) at the drawing's scale, its cells on the drawing's.
+    // measured from inside the panel's border, where the grid layer starts (css/map.css)
     const m = root.getBoundingClientRect();
-    grid.setAttribute("viewBox", [shown[0] - (r.left - m.left) / ppu, shown[1] - (r.top - m.top) / ppu, m.width / ppu, m.height / ppu].map((v) => +v.toFixed(4)).join(" "));
+    const left = m.left + root.clientLeft;
+    const top = m.top + root.clientTop;
+    grid.setAttribute("viewBox", [shown[0] - (r.left - left) / ppu, shown[1] - (r.top - top) / ppu, (m.width - 2 * root.clientLeft) / ppu, (m.height - 2 * root.clientTop) / ppu].map((v) => +v.toFixed(4)).join(" "));
     grid.dataset.aligned = "true";
     markerPx = Math.max(MARKER_MIN, Math.min(MARKER_MAX, 1.35 * ppu));
     view.dataset.numbers = String(markerPx >= NUMBER_MIN);
@@ -250,7 +253,9 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
     run = r;
     root.dataset.run = meta.id;
     caption.dataset.run = meta.id;
-    caption.querySelector("#map-run").textContent = meta.title;
+    // the run's name, then what it does; a phone's narrow map shows the name alone (css/map.css)
+    const [name, ...rest] = meta.title.split(": ");
+    caption.querySelector("#map-run").replaceChildren(h("span", { class: "run-name" }, name), rest.length ? h("span", { class: "run-rest" }, `: ${rest.join(": ")}`) : "");
     render(lastT, true);
   }
 
@@ -315,7 +320,7 @@ export function layoutLabels({ boxes, occupied, W, H, shown, ppu, labelPx = LABE
     if (hideMinor && isMinor) continue;
     if (b.x1 < shown[0] || b.x0 > shown[0] + shown[2] || b.y1 < shown[1] || b.y0 > shown[1] + shown[3]) continue;
     const w = (text.length * 0.6 + 0.5) * font;
-    const hgt = 1.25 * font;
+    const hgt = 1.4 * font; // Source Sans 3, Vici 2.0's text face, draws its box at about 1.38 em
     const cy = (b.y0 + b.y1) / 2;
     const cx = (b.x0 + b.x1) / 2;
     // Beside the platforms (centred, or level with their top or bottom) and above or below them

@@ -1,13 +1,16 @@
 // Dispatch Lab in Chromium, end to end: the page boots over http on Köln, its default map, and on
 // Neu-Frankfurt (?map=frankfurt), simulates each map's two runs itself, shows their scores (and the
-// Python runner's are the same) beside the leaderboard's current best, plays them back, and every
-// control does its job exactly once; the map switch goes from one map to the other. No request
-// leaves the page's own server, and no console error appears. The cases from playback to failure
-// run on Neu-Frankfurt unless they say otherwise.
+// Python runner's are the same) beside the leaderboard's current best, and every control does its
+// job exactly once; nothing on the page moves on by itself (Vici 2.0: no Play, no autoplay, no
+// timer); the map switch goes from one map to the other. No request leaves the page's own server,
+// and no console error appears. The cases from playback to failure run on Neu-Frankfurt unless they
+// say otherwise.
 //   boot      on Köln (no ?map=) and on Neu-Frankfurt: exactly the baseline and the optimized run,
-//             their scores in the run switch, the comparison and the KPI tiles, the current best
-//             −37,374 in the comparison, the tile and the score chart; no external request
-//   playback  Play, Pause, speed, step buttons, the timeline, the end of a run
+//             the story's first step (the baseline at step 0), their final scores in the key
+//             figures, the comparison, the current best −37,374 in the comparison, the key figure
+//             and the score chart; no external request
+//   playback  no Play, speed or status pill; the step buttons, the timeline and the end of a run,
+//             each once per press, and the map holds still in between
 //   runs      the two runs and switching between them, their final figures against the current
 //             best, the address that remembers the map, the run and the step
 //   panel     the tabs by keyboard, the trains table, a train's timetable, the events and a jump
@@ -15,27 +18,29 @@
 //   map       views, the legend strip, a train picked on the map
 //   grid      the grid of cells under the map, on both maps: one line per cell edge, under the
 //             network, its cells on the drawing's cells in both views, faint in both themes; the
-//             Grid switch hides and shows it, and the browser remembers the choice
-//   guide     opens on a first visit; its seven chapters by Next, Back and the chapter list; the
-//             drawings, the penalties and the three results (the two runs with the Python runner's
-//             scores, and the current best from the brief); a run's Watch button plays that run
-//             with its story beside it
+//             Grid switch hides and shows it, and nothing is stored
+//   guide     Vici's guide opens on a first visit; its eight chapters by Next, Back and the rail;
+//             every key figure explained; the drawings, the penalties and the three results (the
+//             two runs with the Python runner's scores, and the current best from the brief); the
+//             presenter's script; Start closes it on the story's first step
 //   story     the Story tab first; a run's moments jump to their step, the map's situation line
 //             (gridlock, waiting trains, all arrived), the way on to the next run and the scores
-//   once      on the default page: the theme toggle and the speed buttons act once per click
-//             (vici.js acts on some controls by itself), the guide closes with Escape, is
-//             remembered and reopens
+//   once      on the default page: the guide closes with Escape, is remembered in the tab and
+//             reopens; its Show button opens a step and nothing moves on; the theme toggle and the
+//             band's stepper act once per click (vici.js acts on some controls by itself)
 //   glide     trains move at their own speed (js/glide.js): an S-Bahn of the baseline, at half a
-//             cell per step, moves evenly at every quarter step and in every frame while the run
-//             plays; a standing train stays at the centre of its cell
-//   motion    with reduced motion the trains jump from cell to cell (no animation between steps)
+//             cell per step, moves evenly at every quarter step and in every frame while Next
+//             glides the map to a step; the glide ends on the step's moment and stays; a standing
+//             train stays at the centre of its cell
+//   motion    with reduced motion Next shows its step at once and the trains jump from cell to cell
 //   failure   on the default page: a missing data file ends on the boot screen with the reason; a
-//             score the Python runner did not compute raises a banner and loses its "same score"
-//             note
-//   maps      the map switch: Köln by default, Neu-Frankfurt from the header and back, Köln's runs,
-//             scores, tiles, views, guide and story against the Python runner's; links to a map, a
-//             run and a step (?map=koeln from before Köln became the default among them), a link
-//             without a map; an unknown map or a run the map does not have falls back
+//             score the Python runner did not compute raises a banner, says so in the exhibit's
+//             source line and loses its "same score" note
+//   maps      the map switch in the band: Köln by default, Neu-Frankfurt and back on the same step
+//             of the story, Köln's runs, scores, key figures, views, guide and story against the
+//             Python runner's; links to a map, a run and a step (?map=koeln from before Köln
+//             became the default among them) or a step of the story, a link without a map; an
+//             unknown map or a run the map does not have falls back to the story's first step
 //   malfunctions  the Malfunctions switch beside the runs, on both maps: off by default; on, at the
 //             same run and step (?malfunctions=on), both runs with the Python runner's scores with
 //             malfunctions and its checks, the trains Python has broken down drawn hatched, the
@@ -84,6 +89,28 @@ async function open({ intro = false, url = "", viewport = { width: 1600, height:
 const ready = (page) => page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
 const stepOnScreen = (page) => page.evaluate(() => Math.floor(window.dispatchLab.state.t));
 const text = (page, sel) => page.$eval(sel, (el) => el.textContent.trim());
+/** A key figure as it reads: its number, its unit, an earlier value struck through, its line and tone. */
+const kpi = (page, id) => page.evaluate((id) => {
+  const tile = document.querySelector(`#kpi-${id}`);
+  const v = tile.querySelector(".vc-stat__value");
+  const part = (sel) => v.querySelector(sel)?.textContent.trim() || "";
+  const value = [...v.childNodes].filter((n) => !(n.classList?.contains("vc-stat__unit") || n.classList?.contains("vc-stat__was"))).map((n) => n.textContent).join("").trim();
+  return { value, unit: part(".vc-stat__unit"), was: part(".vc-stat__was"), sub: tile.querySelector(`#kpi-${id}-sub`).textContent.trim(), tone: tile.dataset.tone || "", label: tile.dataset.vcKpi };
+}, id);
+/** The run switch (Vici's segmented control): pick a run, read the runs and the one checked. */
+const pickRun = (page, id) => page.click(`.dl-run-switch label[data-run="${id}"]`);
+const switchRuns = (page) => page.$$eval(".dl-run-switch input", (l) => l.map((i) => [i.value, String(i.checked)]));
+/** The map switch in the band: Vici's segmented control, one radio per map. */
+const pickMap = (page, id) => Promise.all([page.waitForNavigation(), page.click(`#map-switch label:has(input[value="${id}"])`)]);
+/** The Malfunctions switch beside the runs: it loads the page again with them on or off. */
+const flipMalfunctions = (page) => Promise.all([page.waitForNavigation(), page.click('label:has(#switch-malfunctions)')]);
+/** Nothing on the page moves by itself: the step and the map stay as they are for ms. */
+const still = async (page, ms = 1500) => {
+  const before = await page.evaluate(() => [window.dispatchLab.state.t, window.dispatchLab.state.story, document.querySelector(".map-svg")?.innerHTML.length]);
+  await page.waitForTimeout(ms);
+  const after = await page.evaluate(() => [window.dispatchLab.state.t, window.dispatchLab.state.story, document.querySelector(".map-svg")?.innerHTML.length]);
+  return JSON.stringify(before) === JSON.stringify(after);
+};
 
 /**
  * The grid under the map as the page draws it: its lines and canvas, whether it shows, its place
@@ -149,14 +176,21 @@ try {
       check(lab.map === id, `boot: ${url ? `with ${url}` : "without ?map="} the page opens on ${name} (${lab.map})`);
       check(JSON.stringify(Object.keys(lab.runs)) === JSON.stringify(["baseline", "optimized"]), `boot: ${name} simulates exactly the baseline and the optimized run (${Object.keys(lab.runs).join(", ")})`);
       check(await page.getAttribute("#tab-story", "aria-selected") === "true", `boot: ${name}: the panel opens on the Story tab`);
+      // The story's first step: the baseline at step 0, its key figures against the current best.
+      check((await text(page, "#map-run")).startsWith("Baseline") && await stepOnScreen(page) === 0, `boot: ${name}: the story opens on the baseline at step 0`);
+      const gap0 = ref.runs.baseline.reward - BEST;
+      const best0 = await kpi(page, "best");
+      check(best0.label === "Against the best" && best0.value === signedFmt(gap0) && best0.sub === `final ${fmt(ref.runs.baseline.reward)} against −37,374` && best0.tone === "danger",
+        `boot: ${name}: the key figure puts the baseline ${signedFmt(gap0)} against the current best (${JSON.stringify(best0)})`);
       await page.click("#tab-score");
-      const switchRuns = await page.$$eval(".run-switch button", (bs) => bs.map((b) => b.dataset.run));
-      check(JSON.stringify(switchRuns) === JSON.stringify(["baseline", "optimized"]), `boot: ${name}: the run switch offers the two runs (${switchRuns.join(", ")})`);
+      const offered = (await switchRuns(page)).map(([rid]) => rid);
+      check(JSON.stringify(offered) === JSON.stringify(["baseline", "optimized"]), `boot: ${name}: the run switch offers the two runs (${offered.join(", ")})`);
       for (const rid of ["baseline", "optimized"]) {
         check(lab.runs[rid].score === ref.runs[rid].reward && lab.runs[rid].steps === ref.runs[rid].steps,
           `boot: ${name}: the browser's ${rid} run scores ${lab.runs[rid].score} in ${lab.runs[rid].steps} steps; the Python runner ${ref.runs[rid].reward} in ${ref.runs[rid].steps}`);
-        const shown = await text(page, `.run-switch button[data-run="${rid}"] .run-score`);
-        check(shown === fmt(ref.runs[rid].reward), `boot: ${name}: the run switch shows ${rid} as ${shown}`);
+        await pickRun(page, rid);
+        const shown = (await kpi(page, "score")).sub;
+        check(shown === `at step 0; final ${fmt(ref.runs[rid].reward)}`, `boot: ${name}: picked in the run switch, ${rid}'s final score shows in the key figures (${shown})`);
         const value = await text(page, `.compare-row[data-run="${rid}"] .compare-value`);
         check(value === fmt(ref.runs[rid].reward), `boot: ${name}: the comparison shows ${rid} as ${value}`);
       }
@@ -167,10 +201,10 @@ try {
       check((await page.$$(".compare-note.verified")).length === 2, `boot: ${name}: both runs carry 'same score as the Python runner'`);
       const chart = await page.evaluate(() => ({ line: !!document.querySelector(".score-chart .chart-ref"), label: document.querySelector(".score-chart .chart-ref-label")?.textContent, legend: [...document.querySelectorAll(".score-chart .vc-legend li")].map((l) => l.textContent) }));
       check(chart.line && chart.label === "Current best −37,374" && JSON.stringify(chart.legend) === JSON.stringify(["Baseline", "Optimized", "Current best on the leaderboard"]), `boot: ${name}: the score chart draws the current best as its reference line (${chart.label}; ${chart.legend.join(", ")})`);
-      check((await text(page, "#map-run")).startsWith("Optimized"), `boot: ${name}: the optimized run is on screen first`);
       const gap = ref.runs.optimized.reward - BEST;
-      check(await text(page, ".kpi:has(#kpi-best-value) .kpi-label") === "Final vs. the best" && await text(page, "#kpi-best-value") === signedFmt(gap) && await text(page, "#kpi-best-sub") === `${fmt(ref.runs.optimized.reward)} vs −37,374`,
-        `boot: ${name}: the KPI tile puts the optimized run ${signedFmt(gap)} against the current best (${await text(page, "#kpi-best-value")}, ${await text(page, "#kpi-best-sub")})`);
+      const best1 = await kpi(page, "best");
+      check(best1.value === signedFmt(gap) && best1.sub === `final ${fmt(ref.runs.optimized.reward)} against −37,374` && best1.tone === (gap > 0 ? "success" : "danger"),
+        `boot: ${name}: with the optimized run picked, the key figure puts it ${signedFmt(gap)} against the current best (${JSON.stringify(best1)})`);
       const gone = await page.waitForSelector("#boot", { state: "detached", timeout: 3000 }).then(() => true, () => false);
       check(gone, `boot: ${name}: the boot screen is gone`);
       check(!errors.length, `boot: ${name}: no console errors (${errors.join(" | ")})`);
@@ -180,80 +214,41 @@ try {
   }
 
   if (wanted("playback")) {
+    // Vici 2.0: nothing steps on by itself. There is no Play, no speed and no status pill; the step
+    // buttons and the timeline move the map once per press, and the map holds still in between.
     const opt = traceFacts("optimized");
-    const { context, page, errors } = await open({ url: "?map=frankfurt" });
+    const { context, page, errors } = await open({ url: "?map=frankfurt&run=optimized&step=0" });
     await ready(page);
-    await page.click('.speed button:has-text("×16")');
-    check(await page.getAttribute('.speed button:has-text("×16")', "aria-pressed") === "true", "playback: ×16 is pressed");
-    await page.click("#btn-play");
-    await page.waitForTimeout(1500);
-    const playing = await text(page, ".status-pill .text");
-    const mid = await stepOnScreen(page);
-    check(playing === "Playing" && mid > 20, `playback: Play runs the episode (status ${playing}, step ${mid} after 1.5 s at ×16)`);
+    const gone = await page.evaluate(() => ["#btn-play", ".speed", ".status-pill"].filter((sel) => document.querySelector(sel)));
+    check(!gone.length, `playback: no Play button, speed buttons or status pill (${gone.join(", ")})`);
+    check(await still(page, 2000), "playback: the map holds still at step 0 for 2 s");
     const label = await text(page, "#step-label");
-    check(new RegExp(`^Step [\\d,]+ of ${reference.runs.optimized.steps.toLocaleString("en-GB")}$`).test(label), `playback: the step label follows (${label})`);
-    // Playback started inside a frame whose time stamp lies before the click (the browser stamps a
-    // frame before it handles input): time must not run backwards past the first step.
-    await page.click("#btn-play");
-    const early = await page.evaluate(() => new Promise((resolve) => {
-      const lab = window.dispatchLab;
-      lab.pause();
-      lab.seek(0);
-      const real = performance.now.bind(performance);
-      performance.now = () => real() + 80;
-      lab.play();
-      performance.now = real;
-      // Watch every frame for 250 ms: the lowest step on screen and any train drawn at NaN.
-      let low = Infinity;
-      let bad = 0;
-      const until = real() + 250;
-      const watch = () => {
-        low = Math.min(low, lab.state.t);
-        bad += [...document.querySelectorAll(".train")].filter((g) => /NaN/.test(g.getAttribute("transform") || "")).length;
-        if (real() < until) requestAnimationFrame(watch);
-        else { lab.pause(); resolve({ low, bad, t: lab.state.t }); }
-      };
-      requestAnimationFrame(watch);
-    }));
-    check(early.low >= 0 && early.bad === 0 && early.t > 0, `playback: a frame stamped before the click does not run time backwards (lowest step ${early.low.toFixed(3)}, ${early.bad} trains drawn at NaN, then step ${early.t.toFixed(1)})`);
-    await page.click("#btn-play");
-    await page.waitForTimeout(300);
-    // A button whose content is replaced on every frame loses clicks (mousedown and mouseup land on
-    // different nodes), so Pause must keep its nodes while the run plays.
-    const kept = await page.evaluate(() => new Promise((resolve) => {
-      const button = document.querySelector("#btn-play");
-      const before = button.firstElementChild;
-      setTimeout(() => resolve(before.isConnected && button.firstElementChild === before), 400);
-    }));
-    check(kept, "playback: the Pause button keeps its content while the run plays (no lost clicks)");
-    await page.click("#btn-play");
-    const paused = await stepOnScreen(page);
-    await page.waitForTimeout(500);
-    check(await text(page, ".status-pill .text") === "Paused" && await stepOnScreen(page) === paused, "playback: Pause holds the step");
-    await page.click("#btn-forward");
-    check(await stepOnScreen(page) === paused + 1, "playback: one step on");
-    await page.click("#btn-back");
-    await page.click("#btn-back");
-    check(await stepOnScreen(page) === paused - 1, "playback: one step back, twice");
+    check(new RegExp(`^Step 0 of ${reference.runs.optimized.steps.toLocaleString("en-GB")}`).test(label), `playback: the step line names the step and the run's last (${label})`);
+    await page.$eval("#timeline", (el) => { el.value = "120"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    const at = await stepOnScreen(page);
+    check(at === 120, `playback: the timeline moves to step 120 (${at})`);
+    check(new RegExp(`^Step 120 of `).test(await text(page, "#step-label")), "playback: the step line follows");
+    await page.click("#btn-step-on");
+    check(await stepOnScreen(page) === at + 1, "playback: one step on");
+    await page.click("#btn-step-back");
+    await page.click("#btn-step-back");
+    check(await stepOnScreen(page) === at - 1, "playback: one step back, twice");
+    check(await still(page, 1000), "playback: after a press the map holds still");
     await page.click("#btn-end");
     check(await stepOnScreen(page) === opt.steps, `playback: to the last step (${opt.steps} for the optimized run)`);
     const allIn = opt.arrived === opt.n;
-    check(await text(page, "#kpi-trains-value") === `${opt.arrived} / ${opt.n}` && await page.getAttribute(".kpi:has(#kpi-trains-value)", "data-tone") === (allIn ? "resolved" : "affected"), `playback: at the end ${opt.arrived} of ${opt.n} trains arrived (${allIn ? "success" : "danger"} tone)`);
-    check(await text(page, "#kpi-stops-value") === `${opt.served} / ${opt.stops}`, `playback: at the end ${opt.served} of ${opt.stops} stops were served with a stop`);
-    check(await text(page, "#kpi-score-value") === fmt(reference.runs.optimized.reward), `playback: the score tile ends at ${fmt(reference.runs.optimized.reward)} (${await text(page, "#kpi-score-value")})`);
-    check(await text(page, ".status-pill .text") === "Finished", "playback: the status says Finished");
+    const trains = await kpi(page, "trains");
+    check(trains.value === String(opt.arrived) && trains.unit === `of ${opt.n}` && trains.tone === (allIn ? "success" : "danger"), `playback: at the end ${opt.arrived} of ${opt.n} trains arrived (${allIn ? "success" : "danger"} tone; ${JSON.stringify(trains)})`);
+    const stops = await kpi(page, "stops");
+    check(stops.value === String(opt.served) && stops.unit === `of ${opt.stops}`, `playback: at the end ${opt.served} of ${opt.stops} stops were served with a stop (${JSON.stringify(stops)})`);
+    const sc = await kpi(page, "score");
+    check(sc.value === fmt(reference.runs.optimized.reward) && sc.sub === `final, after ${reference.runs.optimized.steps.toLocaleString("en-GB")} steps`, `playback: the score ends at ${fmt(reference.runs.optimized.reward)} (${JSON.stringify(sc)})`);
+    await page.click("#btn-step-on");
+    check(await stepOnScreen(page) === opt.steps, "playback: one step on at the end stays at the end");
     await page.click("#btn-start");
     check(await stepOnScreen(page) === 0, "playback: back to the first step");
-    // the timeline
-    await page.$eval("#timeline", (el) => { el.value = "300"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-    check(await stepOnScreen(page) === 300, "playback: the timeline moves to step 300");
-    // Play from the end starts again from the first step.
-    await page.click("#btn-end");
-    await page.click("#btn-play");
-    await page.waitForTimeout(300);
-    const restarted = await stepOnScreen(page);
-    check(restarted < 100, `playback: Play at the end replays from the start (step ${restarted})`);
-    await page.click("#btn-play");
+    await page.click("#btn-step-back");
+    check(await stepOnScreen(page) === 0, "playback: one step back at the start stays at the start");
     check(!errors.length, `playback: no console errors (${errors.join(" | ")})`);
     await context.close();
   }
@@ -264,21 +259,25 @@ try {
     const { context, page, errors } = await open({ url: "?map=frankfurt&run=baseline&step=900" });
     await ready(page);
     check((await text(page, "#map-run")).startsWith("Baseline") && await stepOnScreen(page) === 900, "runs: the address opens Neu-Frankfurt's baseline at step 900");
-    const switchRuns = await page.$$eval(".run-switch button", (bs) => bs.map((b) => [b.dataset.run, b.getAttribute("aria-pressed")]));
-    check(JSON.stringify(switchRuns) === JSON.stringify([["baseline", "true"], ["optimized", "false"]]), `runs: Neu-Frankfurt has exactly the baseline (on screen) and the optimized run (${JSON.stringify(switchRuns)})`);
+    const runsNow = await switchRuns(page);
+    check(JSON.stringify(runsNow) === JSON.stringify([["baseline", "true"], ["optimized", "false"]]), `runs: Neu-Frankfurt has exactly the baseline (on screen) and the optimized run (${JSON.stringify(runsNow)})`);
     await page.click("#btn-end");
-    check(await text(page, "#kpi-score-value") === fmt(reference.runs.baseline.reward), `runs: the baseline ends at ${fmt(reference.runs.baseline.reward)}`);
-    check(await text(page, "#kpi-trains-value") === `${base.arrived} / ${base.n}`, `runs: ${base.arrived} baseline trains arrive (${await text(page, "#kpi-trains-value")})`);
+    check((await kpi(page, "score")).value === fmt(reference.runs.baseline.reward), `runs: the baseline ends at ${fmt(reference.runs.baseline.reward)}`);
+    const baseTrains = await kpi(page, "trains");
+    check(baseTrains.value === String(base.arrived) && baseTrains.unit === `of ${base.n}`, `runs: ${base.arrived} baseline trains arrive (${JSON.stringify(baseTrains)})`);
     const baseGap = reference.runs.baseline.reward - BEST;
-    check(await text(page, "#kpi-best-value") === signedFmt(baseGap) && await page.getAttribute(".kpi:has(#kpi-best-value)", "data-tone") === "affected", `runs: the baseline ends ${signedFmt(baseGap)} against the current best (${await text(page, "#kpi-best-value")})`);
-    await page.click('.run-switch button[data-run="optimized"]');
-    check(await page.getAttribute('.run-switch button[data-run="optimized"]', "aria-pressed") === "true" && (await text(page, "#map-run")).startsWith("Optimized"), "runs: Optimized is on screen");
+    const baseBest = await kpi(page, "best");
+    check(baseBest.value === signedFmt(baseGap) && baseBest.tone === "danger", `runs: the baseline ends ${signedFmt(baseGap)} against the current best (${JSON.stringify(baseBest)})`);
+    await pickRun(page, "optimized");
+    check(JSON.stringify(await switchRuns(page)) === JSON.stringify([["baseline", "false"], ["optimized", "true"]]) && (await text(page, "#map-run")).startsWith("Optimized"), "runs: Optimized is on screen");
     await page.click("#btn-end");
     const best = reference.runs.optimized.reward;
     const gap = best - BEST;
-    check(await text(page, "#kpi-score-value") === fmt(best), `runs: the optimized run ends at ${fmt(best)} (${await text(page, "#kpi-score-value")})`);
-    check(await text(page, "#kpi-best-value") === signedFmt(gap) && await page.getAttribute(".kpi:has(#kpi-best-value)", "data-tone") === (gap > 0 ? "resolved" : "affected"), `runs: the optimized run's gap to the current best is ${signedFmt(gap)} (${await text(page, "#kpi-best-value")})`);
-    check(await text(page, "#kpi-trains-value") === `${opt.arrived} / ${opt.n}` && await stepOnScreen(page) === reference.runs.optimized.steps, `runs: in the optimized run ${opt.arrived} of ${opt.n} trains arrive, by step ${reference.runs.optimized.steps} (${await text(page, "#kpi-trains-value")})`);
+    check((await kpi(page, "score")).value === fmt(best), `runs: the optimized run ends at ${fmt(best)} (${(await kpi(page, "score")).value})`);
+    const optBest = await kpi(page, "best");
+    check(optBest.value === signedFmt(gap) && optBest.tone === (gap > 0 ? "success" : "danger"), `runs: the optimized run's gap to the current best is ${signedFmt(gap)} (${JSON.stringify(optBest)})`);
+    const optTrains = await kpi(page, "trains");
+    check(optTrains.value === String(opt.arrived) && optTrains.unit === `of ${opt.n}` && await stepOnScreen(page) === reference.runs.optimized.steps, `runs: in the optimized run ${opt.arrived} of ${opt.n} trains arrive, by step ${reference.runs.optimized.steps} (${JSON.stringify(optTrains)})`);
     await page.waitForTimeout(600);
     const address = new URL(page.url()).searchParams;
     check(address.get("map") === "frankfurt" && address.get("run") === "optimized" && address.get("step") === String(reference.runs.optimized.steps), `runs: the address remembers the map, the run and the step (?${address})`);
@@ -301,7 +300,7 @@ try {
     await page.click('tr[data-train="11"] .train-pick');
     check(await page.isVisible(".train-detail") && (await text(page, ".train-detail h3")) === "RB FF Of 1", "panel: picking train 11 opens its timetable");
     check((await page.$$(".timetable tbody tr")).length === 4, "panel: the timetable has its origin, two stops and its destination");
-    check(await page.getAttribute('.train[data-train="11"]', "data-selected") === "true", "panel: the map rings the picked train");
+    check(await page.getAttribute('#map .train[data-train="11"]', "data-selected") === "true", "panel: the map rings the picked train");
     await page.click(".train-close");
     check(!(await page.isVisible(".train-detail")), "panel: the timetable closes");
     await page.click("#tab-events");
@@ -341,12 +340,12 @@ try {
     });
     check(legend.items === 7 && legend.swatches === 5, `map: the legend strip names the five train states and two track symbols (${legend.items} items)`);
     check(legend.gap >= 0, `map: the legend strip lies below the drawing, never over it (${legend.gap.toFixed(1)} px apart)`);
-    const shown = await page.$$eval(".train", (els) => els.filter((e) => e.style.display !== "none").length);
+    const shown = await page.$$eval("#map .train", (els) => els.filter((e) => e.style.display !== "none").length);
     const traced = onMapInTrace("frankfurt", "optimized", at);
     check(shown === traced, `map: ${traced} trains on the map at step ${at} of the optimized run, as in Python's trace (${shown})`);
-    const box = await page.$eval('.train:not([style*="none"])', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: el.dataset.train }; });
+    const box = await page.$eval('#map .train:not([style*="none"])', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: el.dataset.train }; });
     await page.mouse.click(box.x, box.y);
-    check(await page.getAttribute(`.train[data-train="${box.id}"]`, "data-selected") === "true" && await page.isVisible(".train-detail"), `map: a click on train ${box.id} picks it`);
+    check(await page.getAttribute(`#map .train[data-train="${box.id}"]`, "data-selected") === "true" && await page.isVisible(".train-detail"), `map: a click on train ${box.id} picks it`);
     check(!errors.length, `map: no console errors (${errors.join(" | ")})`);
     await context.close();
   }
@@ -358,7 +357,7 @@ try {
     const size = () => page.evaluate(() => ({ W: window.dispatchLab.scenario.rail.width, H: window.dispatchLab.scenario.rail.height }));
     const f = await size();
     let g = await gridFacts(page);
-    check(g.state === "on" && g.shown && g.pressed === "true" && g.label === "Grid" && g.stored === null, `grid: on a first visit the grid shows and Grid is pressed (${g.state}, pressed ${g.pressed})`);
+    check(g.state === "on" && g.shown && g.pressed === "true" && g.label === "Grid" && g.stored === null, `grid: on opening the grid shows and Grid is pressed (${g.state}, pressed ${g.pressed})`);
     check(g.down === f.W + 1 && g.across === f.H + 1 && g.canvas.join(",") === `0,0,${f.W},${f.H}`, `grid: Neu-Frankfurt's ${f.W} × ${f.H} cells, a line along every cell edge (${g.down} down, ${g.across} across) on a canvas the grid's size (${g.canvas.join(", ")})`);
     check(g.under, "grid: it lies under the network and lets every click through");
     check(g.apart !== null && g.apart < 0.05, `grid: its cells sit on the drawing's cells in the whole network (${g.apart?.toFixed(3)} px apart at most)`);
@@ -367,28 +366,31 @@ try {
     check(g.apart !== null && g.apart < 0.05, `grid: and around the Hbf (${g.apart?.toFixed(3)} px)`);
     // Faint in both themes: a small step in lightness from the canvas, about the same in each.
     const light = oklabL(g.line) - oklabL(g.ground);
-    await page.click(".theme-toggle");
+    await page.click("[data-vc-theme-toggle]");
     g = await gridFacts(page);
     const dark = oklabL(g.line) - oklabL(g.ground);
     const faint = (v) => Math.abs(v) >= 0.03 && Math.abs(v) <= 0.08;
     check(g.theme === "dark" && faint(light) && faint(dark), `grid: its lines stay faint in both themes, a lightness step of ${light.toFixed(3)} from the canvas in the light theme and ${dark.toFixed(3)} in the dark one (OKLab; 0.03 to 0.08 wanted)`);
-    await page.click(".theme-toggle");
-    // The switch: off, remembered, and on again.
+    await page.click("[data-vc-theme-toggle]");
+    // The switch: off and on again, kept while the page is open and never stored (Vici keeps
+    // nothing but the theme, the language and the guide's seen mark).
     await page.click(".grid-button");
     g = await gridFacts(page);
-    check(g.state === "off" && !g.shown && g.pressed === "false" && g.stored === "off", `grid: Grid hides it and is no longer pressed (${g.state}, pressed ${g.pressed}, stored ${g.stored})`);
+    check(g.state === "off" && !g.shown && g.pressed === "false" && g.stored === null, `grid: Grid hides it and is no longer pressed, and nothing is stored (${g.state}, pressed ${g.pressed}, stored ${g.stored})`);
     await page.reload();
     await ready(page);
     g = await gridFacts(page);
-    check(g.state === "off" && !g.shown && g.pressed === "false", "grid: the browser remembers it off on the next visit");
-    // Köln, from the header: the choice carries over, then Köln's own grid.
-    await Promise.all([page.waitForNavigation(), page.click('#map-switch button[data-map="koeln"]')]);
+    check(g.state === "on" && g.shown && g.pressed === "true", "grid: on the next visit the grid shows again, as nothing was stored");
+    await page.click(".grid-button");
+    // Köln, from the band: the choice carries over while the page is open, then Köln's own grid.
+    await pickMap(page, "koeln");
     await ready(page);
     g = await gridFacts(page);
-    check(g.state === "off" && !g.shown && g.pressed === "false", "grid: off on Köln too");
+    check(g.state === "on" && g.shown, "grid: a new page (Köln) starts with the grid on");
+    await page.click(".grid-button");
     await page.click(".grid-button");
     g = await gridFacts(page);
-    check(g.state === "on" && g.shown && g.pressed === "true" && g.stored === null, `grid: Grid shows it again and forgets the choice (${g.state}, stored ${g.stored})`);
+    check(g.state === "on" && g.shown && g.pressed === "true" && g.stored === null, `grid: Grid hides and shows it again, and stores nothing (${g.state}, stored ${g.stored})`);
     const k = await size();
     check(g.down === k.W + 1 && g.across === k.H + 1 && g.canvas.join(",") === `0,0,${k.W},${k.H}`, `grid: Köln's ${k.W} × ${k.H} cells, a line along every cell edge (${g.down} down, ${g.across} across)`);
     check(g.apart !== null && g.apart < 0.05, `grid: Köln's cells sit on the drawing's cells in the whole network (${g.apart?.toFixed(3)} px)`);
@@ -396,53 +398,60 @@ try {
     g = await gridFacts(page);
     check(g.apart !== null && g.apart < 0.05, `grid: and around Stop 14 (${g.apart?.toFixed(3)} px)`);
     // A train in view, on top at its centre, still takes a click with the grid under it.
-    await page.click('.run-switch button[data-run="baseline"]');
+    await pickRun(page, "baseline");
     await page.evaluate(() => window.dispatchLab.seek(150));
     const train = await page.evaluate(() => {
-      for (const el of document.querySelectorAll('.train:not([style*="none"])')) {
+      for (const el of document.querySelectorAll('#map .train:not([style*="none"])')) {
         const r = el.getBoundingClientRect();
         const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
-        if (document.elementFromPoint(x, y)?.closest(".train") === el) return { x, y, id: el.dataset.train };
+        if (document.elementFromPoint(x, y)?.closest("#map .train") === el) return { x, y, id: el.dataset.train };
       }
       return null;
     });
     if (train) await page.mouse.click(train.x, train.y);
-    check(train && await page.getAttribute(`.train[data-train="${train.id}"]`, "data-selected") === "true", `grid: with the grid on, a click on train ${train?.id} around Stop 14 still picks it`);
+    check(train && await page.getAttribute(`#map .train[data-train="${train.id}"]`, "data-selected") === "true", `grid: with the grid on, a click on train ${train?.id} around Stop 14 still picks it`);
     check(!errors.length, `grid: no console errors (${errors.join(" | ")})`);
     await context.close();
     if (results.slice(before).every(([ok]) => ok)) console.log("GRID_OK maps=frankfurt,koeln");
   }
 
   if (wanted("once")) {
+    // Vici's guide: it opens by itself once per tab, closes with Escape, stays closed on a reload in
+    // the same tab and reopens from How it works. vici.js acts on some controls by itself, so the theme
+    // toggle and the band's stepper must act once per click.
     const { context, page, errors } = await open({ intro: true });
     await ready(page);
-    await page.waitForSelector(".guide-modal", { timeout: 5000 });
+    await page.waitForSelector("#guide[open]", { timeout: 5000 });
     await page.keyboard.press("Escape");
-    await page.waitForSelector(".guide-modal", { state: "detached", timeout: 5000 });
-    check(await page.evaluate(() => localStorage.getItem("dl.guideSeen")) === "1", "once: closing the guide remembers it");
+    await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+    const seen = await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("vc-guide:")));
+    check(seen.length === 1 && seen[0].endsWith("#guide"), `once: closing the guide marks it seen in this tab (${seen.join(", ")})`);
+    check(await page.evaluate(() => !localStorage.getItem("dl.guideSeen") && Object.keys(localStorage).every((k) => k === "vc-theme")), "once: nothing else is stored (Vici keeps the theme, the language and the guide's seen mark alone)");
     await page.reload();
     await ready(page);
     await page.waitForTimeout(300);
-    check(!(await page.isVisible(".guide-modal")), "once: on the next visit the guide stays closed");
+    check(!(await page.isVisible("#guide")), "once: on a reload in the same tab the guide stays closed");
     await page.click("#btn-about");
-    check(await page.isVisible(".guide-modal"), "once: How it works reopens it");
-    await page.click('.guide-nav-btn[data-chapter="results"]');
-    await page.click('.guide-watch[data-run="optimized"]');
-    await page.waitForTimeout(400);
-    check(await text(page, ".status-pill .text") === "Playing" && (await text(page, "#map-run")).startsWith("Optimized") && await page.getAttribute("#tab-story", "aria-selected") === "true", "once: the guide's Watch button plays the optimized run, with its story");
-    await page.click("#btn-play");
+    check(await page.isVisible("#guide"), "once: How it works reopens it");
+    await page.click("#guide .vc-guide__rail li:nth-child(7) button");
+    await page.click('#guide [data-dl-show="planner"]');
+    await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+    const lab = await page.evaluate(() => ({ story: window.dispatchLab.state.story, run: window.dispatchLab.state.run, t: window.dispatchLab.state.t, want: window.dispatchLab.steps[3].t }));
+    check(lab.story === 3 && lab.run === "optimized" && lab.t === lab.want && (await text(page, "#map-run")).startsWith("Optimized") && await page.getAttribute("#tab-story", "aria-selected") === "true",
+      `once: the guide's Show the planner button closes it and opens the planner's step, its story beside it (${JSON.stringify(lab)})`);
+    check(await still(page, 1500), "once: and nothing moves on from there");
     const theme0 = await page.getAttribute("html", "data-theme");
-    await page.click(".theme-toggle");
+    await page.click("[data-vc-theme-toggle]");
     const theme1 = await page.getAttribute("html", "data-theme");
-    await page.click(".theme-toggle");
+    await page.click("[data-vc-theme-toggle]");
     const theme2 = await page.getAttribute("html", "data-theme");
-    check(theme0 === "light" && theme1 === "dark" && theme2 === "light", `once: the theme toggle flips once per click (${theme0} → ${theme1} → ${theme2})`);
-    const pressed = () => page.$$eval(".speed button", (bs) => bs.map((b) => b.getAttribute("aria-pressed")).join(","));
-    await page.click('.speed button:has-text("×1")');
-    const speed1 = await pressed();
-    await page.click('.speed button:has-text("×16")');
-    const speed16 = await pressed();
-    check(speed1 === "true,false,false" && speed16 === "false,false,true", `once: the speed buttons keep one pressed per click (${speed1} → ${speed16})`);
+    check([null, "light"].includes(theme0) && theme1 === "dark" && theme2 === "light", `once: the theme toggle flips once per click (from the system's light theme) (${theme0} → ${theme1} → ${theme2})`);
+    await page.click("#stepper li:nth-child(2) button");
+    const s1 = await page.evaluate(() => window.dispatchLab.state.story);
+    await page.click("#stepper li:nth-child(2) button");
+    const s2 = await page.evaluate(() => window.dispatchLab.state.story);
+    const current = await page.$$eval("#stepper li", (l) => l.map((x) => x.getAttribute("aria-current") || "").join(","));
+    check(s1 === 1 && s2 === 1 && current === ",step,,,,", `once: a step in the band opens that step, and a second click keeps it (${s1}, ${s2}; ${current})`);
     check(!errors.length, `once: no console errors (${errors.join(" | ")})`);
     await context.close();
   }
@@ -450,43 +459,50 @@ try {
   if (wanted("guide")) {
     const { context, page, errors } = await open({ intro: true, url: "?map=frankfurt" });
     await ready(page);
-    await page.waitForSelector(".guide-modal", { timeout: 5000 });
-    check(await page.isVisible(".guide-modal"), "guide: it opens by itself on a first visit");
-    const chaptersCount = await page.$$eval(".guide-nav-btn", (bs) => bs.length);
-    check(chaptersCount === 7, `guide: seven chapters (${chaptersCount})`);
-    const chapter = () => page.getAttribute(".guide-chapter", "data-chapter");
-    check(await chapter() === "challenge" && (await text(page, ".guide-title")).includes("19 trains"), "guide: it starts with the challenge, 19 trains");
-    const labels = await page.$$eval(".diagram-network .station-label", (els) => els.map((e) => e.textContent));
+    await page.waitForSelector("#guide[open]", { timeout: 5000 });
+    check(await page.isVisible("#guide"), "guide: it opens by itself on a first visit");
+    const rail = await page.$$eval("#guide .vc-guide__rail .vc-step__button", (bs) => bs.map((b) => b.textContent.trim()));
+    check(rail.length === 8, `guide: eight chapters in its rail (${rail.join(" | ")})`);
+    const chapter = () => page.$eval("#guide .vc-guide__chapter:not([hidden])", (c) => c.dataset.vcChapter);
+    const ids = await page.$$eval("#guide .vc-guide__chapter", (l) => l.map((c) => c.dataset.vcChapter));
+    check(ids[0] === "what" && ids[1] === "how" && ids[ids.length - 1] === "present", `guide: what it does first, how it works second, how to present last (${ids.join(", ")})`);
+    check(await chapter() === "what" && (await text(page, '#guide [data-vc-chapter="what"] h3')).includes("19 trains"), "guide: it starts with what it does, 19 trains");
+    const labels = await page.$$eval('#guide [data-vc-chapter="what"] .station-label', (els) => els.map((e) => e.textContent));
     check(labels.includes("Hbf") && labels.length >= 8, `guide: chapter 1 draws the real network with its stations (${labels.join(", ")})`);
-    check(await page.evaluate(() => document.activeElement?.classList.contains("guide-next")), "guide: the focus starts on Next");
-    await page.click(".guide-next");
-    check(await chapter() === "network" && await page.isVisible(".diagram-pieces"), "guide: Next opens chapter 2 with the pieces of a railway");
-    check(await page.evaluate(() => document.activeElement?.id === "guide-title"), "guide: the focus moves to the new chapter's heading");
-    await page.click(".guide-back");
-    check(await chapter() === "challenge" && await page.isDisabled(".guide-back"), "guide: Back returns to chapter 1, where Back is off");
-    await page.click('.guide-nav-btn[data-chapter="timetable"]');
-    const rows = await page.$$eval(".guide-timetable tbody tr", (r) => r.length);
-    check(await chapter() === "timetable" && rows === 3, `guide: the chapter list opens chapter 3, with an example timetable (${rows} rows)`);
-    await page.click('.guide-nav-btn[data-chapter="decisions"]');
-    const scenes = await page.$$eval(".guide-scenes > li", (l) => l.map((x) => x.dataset.scene).join(","));
-    const commands = await page.$$eval(".guide-commands > li", (l) => l.length);
-    check(scenes === "free,taken,deadlock" && commands === 5, `guide: chapter 4 shows the five commands and three scenes (${commands}; ${scenes})`);
-    await page.click('.guide-nav-btn[data-chapter="score"]');
-    const penalties = await page.$$eval(".guide-penalties tbody tr", (r) => r.length);
-    check(penalties === 7 && (await text(page, ".guide-penalties")).includes("936 × speed"), `guide: chapter 5 lists the seven penalties (${penalties})`);
-    await page.click('.guide-nav-btn[data-chapter="results"]');
-    const cards = await page.$$eval(".guide-result", (l) => l.map((x) => [x.dataset.run, x.querySelector(".guide-result-score").textContent]));
+    check(await page.evaluate(() => document.activeElement?.matches("[data-vc-guide-next]")), "guide: the focus starts on Next");
+    const kpis = await page.$$eval('#guide [data-vc-chapter="how"] tbody th', (l) => l.map((x) => x.textContent.trim()));
+    check(JSON.stringify(kpis) === JSON.stringify(["Score", "Against the best", "Trains arrived", "Stops served"]), `guide: chapter 2 explains every key figure (${kpis.join(", ")})`);
+    await page.click("[data-vc-guide-next]");
+    check(await chapter() === "how", "guide: Next opens chapter 2");
+    await page.click("[data-vc-guide-back]");
+    check(await chapter() === "what" && await page.isDisabled("[data-vc-guide-back]"), "guide: Back returns to chapter 1, where Back is off");
+    await page.click("#guide .vc-guide__rail li:nth-child(3) button");
+    check(await chapter() === "network" && await page.isVisible('#guide [data-vc-chapter="network"] .diagram-pieces'), "guide: the rail opens chapter 3 with the pieces of a railway");
+    await page.click("#guide .vc-guide__rail li:nth-child(4) button");
+    const rows = await page.$$eval(".dl-guide-timetable tbody tr", (r) => r.length);
+    check(await chapter() === "timetable" && rows === 3, `guide: chapter 4 has an example timetable (${rows} rows)`);
+    await page.click("#guide .vc-guide__rail li:nth-child(5) button");
+    const scenes = await page.$$eval(".dl-guide-scene", (l) => l.map((x) => x.dataset.scene).join(","));
+    const commands = await page.$$eval(".dl-guide-commands tbody tr", (l) => l.length);
+    check(scenes === "free,taken,deadlock" && commands === 5, `guide: chapter 5 shows the five commands and three scenes (${commands}; ${scenes})`);
+    await page.click("#guide .vc-guide__rail li:nth-child(6) button");
+    const penalties = await page.$$eval(".dl-guide-penalties tbody tr", (r) => r.length);
+    check(penalties === 7 && (await text(page, ".dl-guide-penalties")).includes("936 × speed"), `guide: chapter 6 lists the seven penalties (${penalties})`);
+    await page.click("#guide .vc-guide__rail li:nth-child(7) button");
+    const bars = await page.$$eval(".dl-guide-results .vc-bars__row", (l) => l.map((x) => [x.dataset.run, x.querySelector(".vc-bars__value").textContent]));
     const want = [["baseline", fmt(reference.runs.baseline.reward)], ["best", "−37,374"], ["optimized", fmt(reference.runs.optimized.reward)]];
-    check(JSON.stringify(cards) === JSON.stringify(want), `guide: chapter 6 puts the three results, the runs with the Python runner's scores (${cards.map((c) => c.join(" ")).join(", ")})`);
-    const bestCard = await page.$eval('.guide-result[data-run="best"]', (c) => ({ source: c.querySelector(".guide-result-source")?.textContent, watch: !!c.querySelector(".guide-watch") }));
-    check(bestCard.source === "From the project brief, not simulated" && !bestCard.watch, `guide: the current best says where it comes from and has nothing to watch (${bestCard.source})`);
-    await page.click('.guide-nav-btn[data-chapter="page"]');
-    check((await text(page, ".guide-next")).includes("Watch the baseline"), "guide: the last chapter offers to watch the baseline");
-    await page.click(".guide-next");
-    await page.waitForSelector(".guide-modal", { state: "detached", timeout: 5000 });
-    await page.waitForTimeout(400);
-    check((await text(page, "#map-run")).startsWith("Baseline") && await text(page, ".status-pill .text") === "Playing" && await page.getAttribute("#tab-story", "aria-selected") === "true", "guide: Watch the baseline closes the guide and plays the baseline, its story beside it");
-    await page.click("#btn-play");
+    check(JSON.stringify(bars) === JSON.stringify(want), `guide: chapter 7 puts the three results on one scale, the runs with the Python runner's scores (${bars.map((c) => c.join(" ")).join(", ")})`);
+    const bestRow = await page.$eval('.dl-guide-results .vc-bars__row[data-run="best"] small', (x) => x.textContent);
+    const bestShow = await page.$$('.dl-guide-cards tr[data-run="best"] [data-dl-show]');
+    check(bestRow === "From the project brief, not simulated" && !bestShow.length, `guide: the current best says where it comes from and has nothing to show on the map (${bestRow})`);
+    await page.click("#guide .vc-guide__rail li:nth-child(8) button");
+    const steps = await page.$$eval("#guide .vc-guide__path > li", (l) => l.map((x) => [x.querySelector(".vc-guide__time")?.textContent.trim(), x.querySelector(".vc-guide__say")?.textContent.trim().length]));
+    check(steps.length === 6 && steps.every(([t, n]) => t && n > 20), `guide: the last chapter is the presenter's script, six timed steps, each with its sentence (${steps.map((x) => x[0]).join(", ")})`);
+    check((await page.getAttribute("[data-vc-guide-next]", "data-vc-last")) === "true", "guide: on the last chapter Next becomes Start");
+    await page.click("[data-vc-guide-next]");
+    await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+    check((await text(page, "#map-run")).startsWith("Baseline") && await stepOnScreen(page) === 0 && await page.evaluate(() => window.dispatchLab.state.story) === 0 && await still(page, 1500),
+      "guide: Start closes the guide on the story's first step, and nothing moves on by itself");
     check(!errors.length, `guide: no console errors (${errors.join(" | ")})`);
     await context.close();
   }
@@ -522,7 +538,7 @@ try {
     }
     const entered = await page.$eval('.moment[data-kind="enter"]', (b) => b.textContent);
     await page.click('.moment[data-kind="enter"]');
-    const ringed = await page.$$eval('.train[data-selected="true"]', (l) => l.map((g) => g.dataset.train));
+    const ringed = await page.$$eval('#map .train[data-selected="true"]', (l) => l.map((g) => g.dataset.train));
     check(await page.getAttribute("#tab-story", "aria-selected") === "true" && ringed.length === 1 && await stepOnScreen(page) === Number(entered.match(/Step ([\d,]+)/)[1].replace(/,/g, "")),
       `story: a moment with a train jumps to its step and rings the train on the map, and the story stays (train ${ringed.join(", ")})`);
     if (opt.arrived === opt.n) {
@@ -539,20 +555,19 @@ try {
   if (wanted("glide")) {
     // The baseline, whose S-Bahn 17 runs at half a cell per step without halting for a long
     // stretch early on. On a straight part of it the train must move an eighth of a cell every
-    // quarter step, and while the run plays at ×1 it must move in every frame (drawn from cell to
-    // cell it held still every other step).
+    // quarter step, and while the map glides to a step it must move in every frame.
     const { context, page, errors } = await open({ url: "?map=frankfurt&run=baseline" });
     await ready(page);
     const sb = await page.evaluate(() => {
-      const at = (i) => { const m = document.querySelector(`.train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
+      const at = (i) => { const m = document.querySelector(`#map .train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
       const lab = window.dispatchLab;
       const run = lab.runs.get("baseline");
       const { n, pos, state, speed } = run.frames;
       const W = lab.scenario.rail.width;
       // train 17 moving at half a cell per step, on the map since the step before
       const half = (u) => u >= 1 && u <= run.steps && pos[u * n + 17] >= 0 && pos[(u - 1) * n + 17] >= 0 && state[u * n + 17] === 3 && speed[u * n + 17] === 0.5;
-      // the first step from which it runs so from two steps before to sixteen after (the ×1 play
-      // below lasts at most ten steps), its cells over the next four steps in one row or one column
+      // the first step from which it runs so from two steps before to sixteen after, its cells over
+      // the next four steps in one row or one column
       let from = -1;
       for (let t = 3; t + 16 <= run.steps && from < 0; t += 1) {
         if (!Array.from({ length: 19 }, (_, k) => t - 2 + k).every(half)) continue;
@@ -564,32 +579,40 @@ try {
       return { from, moves: pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1])) };
     });
     check(sb.from > 0 && sb.moves.length === 16 && sb.moves.every((d) => Math.abs(d - 0.125) < 0.002), `glide: S-Bahn 17 moves an eighth of a cell every quarter step from step ${sb.from} on (${sb.moves.map((d) => d.toFixed(3)).join(" ")})`);
-    await page.click('.speed button:text-is("×1")');
-    const played = await page.evaluate((from) => new Promise((resolve) => {
-      const at = (i) => { const m = document.querySelector(`.train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
+    // Next glides the map from the moment on screen to the next step's, within a few seconds, and
+    // stops there (js/main.js, glideTo): no Play any more. Gliding over S-Bahn 17's half-speed stretch,
+    // the train must move in every frame in which time advances (drawn from cell to cell it would
+    // hold still every other step), and the glide must end on the step's moment and stay there.
+    const glided = await page.evaluate((from) => new Promise((resolve) => {
+      const at = (i) => { const m = document.querySelector(`#map .train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
       const lab = window.dispatchLab;
-      lab.seek(from);
-      lab.play();
+      lab.openStep(0, { instant: true });
+      lab.seek(from - 2);
+      document.querySelector("#btn-next").click();
       const seen = [];
-      const until = performance.now() + 1200;
+      const until = performance.now() + 6000;
       const tick = () => {
-        seen.push({ t: lab.state.t, p: at(17) });
-        if (performance.now() < until) requestAnimationFrame(tick);
-        else { lab.pause(); resolve(seen); }
+        seen.push({ t: lab.state.t, p: at(17), gliding: lab.state.gliding });
+        if (lab.state.gliding && performance.now() < until) requestAnimationFrame(tick);
+        else resolve({ seen, end: lab.state.t, want: lab.steps[1].t, story: lab.state.story });
       };
       requestAnimationFrame(tick);
     }), sb.from);
     let advanced = 0;
     let held = 0;
-    for (let k = 1; k < played.length; k += 1) {
-      if (played[k].t <= played[k - 1].t) continue;
+    for (let k = 1; k < glided.seen.length; k += 1) {
+      const [a, b] = [glided.seen[k - 1], glided.seen[k]];
+      if (b.t <= a.t || a.t < sb.from || b.t > sb.from + 16) continue;
       advanced += 1;
-      if (played[k].p[0] === played[k - 1].p[0] && played[k].p[1] === played[k - 1].p[1]) held += 1;
+      if (b.p[0] === a.p[0] && b.p[1] === a.p[1]) held += 1;
     }
-    check(advanced >= 20 && held === 0, `glide: playing at ×1, S-Bahn 17 moves in every one of ${advanced} frames in which time advances (${held} held still)`);
+    check(sb.from + 16 < glided.want && advanced >= 6 && held === 0, `glide: gliding to the next step, S-Bahn 17 moves in every one of ${advanced} frames over its half-speed stretch (${held} held still)`);
+    const frames = glided.seen.length;
+    check(glided.story === 1 && glided.end === glided.want && frames < 6000 / 16 * 1.2, `glide: the glide ends on the step's moment, step ${glided.want}, within the few seconds it may take (${frames} frames)`);
+    check(await still(page, 1500), "glide: and holds still there");
     // The optimized run: a train standing for three steps stays at the centre of its cell throughout.
-    const still = await page.evaluate(() => {
-      const at = (i) => { const m = document.querySelector(`.train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
+    const standing = await page.evaluate(() => {
+      const at = (i) => { const m = document.querySelector(`#map .train[data-train="${i}"]`).getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; };
       const lab = window.dispatchLab;
       lab.setRun("optimized");
       const run = lab.runs.get("optimized");
@@ -607,25 +630,28 @@ try {
       }
       return null;
     });
-    check(still && still.pts.every((p) => Math.abs(p[0] - still.centre[0]) < 1e-6 && Math.abs(p[1] - still.centre[1]) < 1e-6), `glide: train ${still?.train}, standing from step ${still?.step} for three steps, stays at the centre of its cell (${still?.centre.join(", ")}) throughout`);
+    check(standing && standing.pts.every((p) => Math.abs(p[0] - standing.centre[0]) < 1e-6 && Math.abs(p[1] - standing.centre[1]) < 1e-6), `glide: train ${standing?.train}, standing from step ${standing?.step} for three steps, stays at the centre of its cell (${standing?.centre.join(", ")}) throughout`);
     check(!errors.length, `glide: no console errors (${errors.join(" | ")})`);
     await context.close();
   }
 
   if (wanted("motion")) {
-    const { context, page, errors } = await open({ url: "?map=frankfurt&run=baseline&step=40", reducedMotion: "reduce" });
+    // With reduced motion nothing glides: Next shows the next step's moment at once, and the trains
+    // sit at the centres of their cells.
+    const { context, page, errors } = await open({ url: "?map=frankfurt", reducedMotion: "reduce" });
     await ready(page);
-    await page.click("#btn-play");
+    await page.click("#btn-next");
+    const lab = await page.evaluate(() => ({ t: window.dispatchLab.state.t, want: window.dispatchLab.steps[1].t, gliding: window.dispatchLab.state.gliding, story: window.dispatchLab.state.story }));
+    check(lab.story === 1 && lab.t === lab.want && !lab.gliding, `motion: with reduced motion Next shows step ${lab.want} at once (${JSON.stringify(lab)})`);
     let fractional = false;
-    for (let i = 0; i < 15; i += 1) {
-      await page.waitForTimeout(70);
-      const xs = await page.$$eval(".train", (els) => els.filter((e) => e.style.display !== "none").map((e) => e.getAttribute("transform")));
+    for (const id of ["#btn-step-back", "#btn-step-back", "#btn-step-on"]) {
+      await page.click(id);
+      const xs = await page.$$eval("#map .train", (els) => els.filter((e) => e.style.display !== "none").map((e) => e.getAttribute("transform")));
       for (const tr of xs) {
         const m = tr.match(/translate\(([-\d.]+) ([-\d.]+)\)/);
         if (m && (Math.abs((Number(m[1]) - 0.5) % 1) > 0.001 || Math.abs((Number(m[2]) - 0.5) % 1) > 0.001)) fractional = true;
       }
     }
-    await page.click("#btn-play");
     check(!fractional, "motion: with reduced motion the trains jump from cell to cell");
     check(!errors.length, `motion: no console errors (${errors.join(" | ")})`);
     await context.close();
@@ -637,7 +663,7 @@ try {
     const { context, page } = await open();
     await page.waitForSelector('#boot[data-state="failed"]', { timeout: 20000 });
     const detail = await text(page, "#boot-detail");
-    check(/data\/koeln\/reference\.json: HTTP 404/.test(detail) && await page.isVisible(".boot-help"), `failure: a missing data file ends on the boot screen with the reason (${detail})`);
+    check(/data\/koeln\/reference\.json: HTTP 404/.test(detail) && await page.isVisible(".dl-boot-help"), `failure: a missing data file ends on the boot screen with the reason (${detail})`);
     server.blockLocal.delete("/data/koeln/reference.json");
     await context.close();
     // A Python score the engine does not reproduce: the page says so instead of claiming a match.
@@ -648,10 +674,12 @@ try {
     await wrong.page.reload();
     await ready(wrong.page);
     await wrong.page.click("#tab-score");
-    const banner = await wrong.page.isVisible(".banner");
-    const bannerText = banner ? await text(wrong.page, ".banner") : "";
+    const banner = await wrong.page.isVisible(".dl-banner");
+    const bannerText = banner ? await text(wrong.page, ".dl-banner") : "";
+    const source = await text(wrong.page, "#exhibit-source");
     const notes = await wrong.page.$$eval(".compare-note.verified", (els) => els.map((e) => e.closest(".compare-row")?.dataset.run));
     check(banner && /differs from the Python runner/.test(bannerText), `failure: a score that differs from the Python runner's raises a banner (${bannerText.slice(0, 60)})`);
+    check(/a score differs from the Python runner/.test(source), `failure: the exhibit's source line says a score differs (${source})`);
     check(JSON.stringify(notes) === JSON.stringify(["optimized"]), `failure: the baseline then loses "same score as the Python runner", and the optimized run keeps it (${notes.join(", ")})`);
     await wrong.context.close();
   }
@@ -661,21 +689,23 @@ try {
     // Köln is the default: the page without ?map= opens it.
     const { context, page, errors, external } = await open();
     await ready(page);
-    const buttons = await page.$$eval("#map-switch button", (bs) => bs.map((b) => [b.dataset.map, b.textContent, b.getAttribute("aria-pressed")]));
-    check(JSON.stringify(buttons) === JSON.stringify([["frankfurt", "Neu-Frankfurt", "false"], ["koeln", "Köln", "true"]]), `maps: without ?map= the header offers Neu-Frankfurt and Köln, Köln on screen (${JSON.stringify(buttons)})`);
+    const buttons = await page.$$eval("#map-switch label", (ls) => ls.map((l) => [l.querySelector("input").value, l.textContent.trim(), String(l.querySelector("input").checked)]));
+    check(JSON.stringify(buttons) === JSON.stringify([["koeln", "Köln", "true"], ["frankfurt", "Neu-Frankfurt", "false"]]), `maps: without ?map= the band offers Köln and Neu-Frankfurt, Köln on screen (${JSON.stringify(buttons)})`);
     const k = await page.evaluate(() => ({ map: window.dispatchLab.map, runs: Object.fromEntries([...window.dispatchLab.runs].map(([id, r]) => [id, { score: r.score, steps: r.steps }])) }));
     check(k.map === "koeln" && JSON.stringify(Object.keys(k.runs)) === JSON.stringify(["baseline", "optimized"]), `maps: the default page is Köln's, with its two runs, the baseline and the optimized run (${k.map}: ${Object.keys(k.runs).join(", ")})`);
     await page.waitForTimeout(600);
     const first = new URL(page.url());
-    check(first.searchParams.get("map") === "koeln" && first.searchParams.get("run") === "optimized" && first.searchParams.get("step") === "0", `maps: the address names the default map too, with its run and step (${first.search})`);
+    check(first.searchParams.get("map") === "koeln" && first.searchParams.get("run") === "baseline" && first.searchParams.get("step") === "0" && first.searchParams.get("story") === "1", `maps: the address names the default map too, with the story's step, its run and its moment (${first.search})`);
     for (const id of ["baseline", "optimized"]) {
       check(k.runs[id].score === kRef.runs[id].reward && k.runs[id].steps === kRef.runs[id].steps, `maps: Köln's ${id} scores ${k.runs[id].score} in ${k.runs[id].steps} steps in the browser; the Python runner ${kRef.runs[id].reward} in ${kRef.runs[id].steps}`);
-      const shown = await text(page, `.run-switch button[data-run="${id}"] .run-score`);
-      check(shown === fmt(kRef.runs[id].reward), `maps: the run switch shows Köln's ${id} as ${shown}`);
+      await pickRun(page, id);
+      const shown = (await kpi(page, "score")).sub;
+      check(shown === `at step 0; final ${fmt(kRef.runs[id].reward)}`, `maps: picked, Köln's ${id} shows its final score in the key figures (${shown})`);
     }
-    check((await text(page, "#brand-sub")).endsWith("Köln, 36 trains"), `maps: the header says Köln (${await text(page, "#brand-sub")})`);
+    check((await text(page, "#claim")).startsWith("36 trains must serve") && (await text(page, "#claim")).includes("on Köln's rail network"), `maps: the claim names Köln and its 36 trains (${await text(page, "#claim")})`);
     const kGap = kRef.runs.optimized.reward - BEST;
-    check(await text(page, ".kpi:has(#kpi-best-value) .kpi-label") === "Final vs. the best" && await text(page, "#kpi-best-value") === signedFmt(kGap), `maps: Köln's tile measures the run against the current best, −37,374, as Neu-Frankfurt's does (${await text(page, "#kpi-best-value")})`);
+    const kBest = await kpi(page, "best");
+    check(kBest.label === "Against the best" && kBest.value === signedFmt(kGap), `maps: Köln's key figure measures the run against the current best, −37,374, as Neu-Frankfurt's does (${kBest.value})`);
     await page.click("#tab-score");
     const rows = await page.$$eval(".compare-row", (l) => l.map((r) => r.dataset.run));
     check(JSON.stringify(rows) === JSON.stringify(["baseline", "leaderboard", "optimized"]) && await text(page, '.compare-row[data-run="leaderboard"] .compare-value') === "−37,374", `maps: Köln's scores compared with the current best (${rows.join(", ")})`);
@@ -749,17 +779,19 @@ try {
       `maps: ${nameOf(e0[1])}'s timetable says the stop counts as left ${leftEarly} early, booked at the first call's platform (${row.join(" · ")})`);
     await page.click(".train-close");
     await page.click("#btn-start");
-    // The guide on Köln: Köln's figures, its two runs and the current best, and Watch plays a run.
+    // The guide on Köln: Köln's figures, its two runs and the current best, and its button shows
+    // the baseline's jam on the map.
     await page.click("#btn-about");
-    await page.waitForSelector(".guide-modal");
-    check((await text(page, ".guide-title")).includes("36 trains"), `maps: the guide on Köln starts with its 36 trains (${await text(page, ".guide-title")})`);
-    await page.click('.guide-nav-btn[data-chapter="results"]');
-    const cards = await page.$$eval(".guide-result", (l) => l.map((x) => [x.dataset.run, x.querySelector(".guide-result-score").textContent]));
+    await page.waitForSelector("#guide[open]");
+    const kTitle = await text(page, '#guide [data-vc-chapter="what"] h3');
+    check(kTitle.includes("36 trains"), `maps: the guide on Köln starts with its 36 trains (${kTitle})`);
+    await page.click("#guide .vc-guide__rail li:nth-child(7) button");
+    const cards = await page.$$eval(".dl-guide-results .vc-bars__row", (l) => l.map((x) => [x.dataset.run, x.querySelector(".vc-bars__value").textContent]));
     check(JSON.stringify(cards) === JSON.stringify([["baseline", fmt(kRef.runs.baseline.reward)], ["best", "−37,374"], ["optimized", fmt(kRef.runs.optimized.reward)]]), `maps: the guide's results on Köln are its two runs with the Python runner's scores and the current best (${cards.map((c) => c.join(" ")).join(", ")})`);
-    await page.click('.guide-watch[data-run="baseline"]');
-    await page.waitForSelector(".guide-modal", { state: "detached", timeout: 5000 });
-    check((await text(page, "#map-run")).startsWith("Baseline") && await text(page, ".status-pill .text") === "Playing", "maps: Watch the gridlock plays Köln's baseline");
-    await page.click("#btn-play");
+    await page.click('#guide [data-dl-show="jam"]');
+    await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+    const jamAt = await page.evaluate(() => window.dispatchLab.steps[1].t);
+    check((await text(page, "#map-run")).startsWith("Baseline") && await stepOnScreen(page) === jamAt && await still(page, 1000), `maps: Show it on the map opens Köln's baseline where it jams, step ${jamAt}, and holds it there`);
     // Köln's story: a train done the moment it enters, then the gridlock.
     const kb = traceFacts("baseline", null, "koeln");
     await page.click('.moment[data-kind="at-target"]');
@@ -768,17 +800,18 @@ try {
     check(await text(page, "#map-situation .sit-long") === `Gridlock since step ${kb.gridlockFrom}: ${kb.stuck} trains stuck for good`, `maps: on Köln the map says when it jams (${await text(page, "#map-situation .sit-long")})`);
     check(!errors.length, `maps: no console errors on Köln (${errors.join(" | ")})`);
     check(!external.length, `maps: no request left the site (${external.join(", ")})`);
-    // Neu-Frankfurt from the header: its own page, named in the address, with the run kept.
-    await Promise.all([page.waitForNavigation(), page.click('#map-switch button[data-map="frankfurt"]')]);
+    // Neu-Frankfurt from the band: its own page, named in the address, on the same step of the story.
+    await page.click("#stepper li:nth-child(3) button");
+    await pickMap(page, "frankfurt");
     await ready(page);
     const there = new URL(page.url());
-    check(there.searchParams.get("map") === "frankfurt" && there.searchParams.get("run") === "baseline" && await page.evaluate(() => window.dispatchLab.map) === "frankfurt" && (await text(page, "#map-run")).startsWith("Baseline"), `maps: Neu-Frankfurt from the header (?map=frankfurt), with the baseline kept (${there.search})`);
-    check(await page.getAttribute('#map-switch button[data-map="frankfurt"]', "aria-pressed") === "true" && (await text(page, "#brand-sub")).endsWith("Neu-Frankfurt, 19 trains"), `maps: the header marks Neu-Frankfurt and says so (${await text(page, "#brand-sub")})`);
+    check(there.searchParams.get("map") === "frankfurt" && there.searchParams.get("story") === "3" && await page.evaluate(() => window.dispatchLab.map) === "frankfurt" && await page.evaluate(() => window.dispatchLab.state.story) === 2 && (await text(page, "#map-run")).startsWith("Baseline"), `maps: Neu-Frankfurt from the band (?map=frankfurt), on the same step of the story (${there.search})`);
+    check(await page.$eval('#map-switch input[value="frankfurt"]', (i) => i.checked) && (await text(page, "#claim")).includes("74,022.6 points"), `maps: the band marks Neu-Frankfurt and the claim gives its baseline's score (${await text(page, "#claim")})`);
     // And back to Köln: named in the address as well.
-    await Promise.all([page.waitForNavigation(), page.click('#map-switch button[data-map="koeln"]')]);
+    await pickMap(page, "koeln");
     await ready(page);
     const back = new URL(page.url());
-    check(back.searchParams.get("map") === "koeln" && back.searchParams.get("run") === "baseline" && await page.evaluate(() => window.dispatchLab.map) === "koeln", `maps: back to Köln from the header (?map=koeln), with the baseline kept (${back.search})`);
+    check(back.searchParams.get("map") === "koeln" && back.searchParams.get("story") === "3" && await page.evaluate(() => window.dispatchLab.map) === "koeln", `maps: back to Köln from the band (?map=koeln), on the same step (${back.search})`);
     await context.close();
     // Links: a map, a run and a step, on either map (?map=koeln as shared before Köln became the
     // default); a link without a map; a run the map does not have; an unknown map.
@@ -786,14 +819,16 @@ try {
       ["?map=koeln&run=baseline&step=400", "koeln", "Baseline", 400, "a link from before Köln became the default opens Köln's baseline at step 400"],
       ["?map=frankfurt&run=baseline&step=600", "frankfurt", "Baseline", 600, "a link opens Neu-Frankfurt's baseline at step 600"],
       ["?run=baseline&step=300", "koeln", "Baseline", 300, "a link without a map opens the default one, Köln, at the run and step it names"],
-      ["?map=frankfurt&run=leaderboard", "frankfurt", "Optimized", 0, "a run the map does not have (the leaderboard's figure is not one) opens its optimized run instead"],
-      ["?map=atlantis", "koeln", "Optimized", 0, "an unknown map opens the default one, Köln"]
+      ["?map=frankfurt&run=leaderboard", "frankfurt", "Baseline", 0, "a run the map does not have (the leaderboard's figure is not one) opens the story's first step instead"],
+      ["?map=atlantis", "koeln", "Baseline", 0, "an unknown map opens the default one, Köln, on the story's first step"],
+      ["?map=frankfurt&story=4", "frankfurt", "Optimized", -1, "a link to a step of the story opens it, the planner's on Neu-Frankfurt"]
     ];
     for (const [url, map, run, step, what] of links) {
       const l = await open({ url });
       await ready(l.page);
       const got = { map: await l.page.evaluate(() => window.dispatchLab.map), run: await text(l.page, "#map-run"), step: await stepOnScreen(l.page) };
-      check(got.map === map && got.run.startsWith(run) && got.step === step, `maps: ${what} (${url}: ${got.map}, ${got.run.split(":")[0]}, step ${got.step})`);
+      const wantStep = step >= 0 ? step : await l.page.evaluate(() => window.dispatchLab.steps[window.dispatchLab.state.story].t);
+      check(got.map === map && got.run.startsWith(run) && got.step === wantStep, `maps: ${what} (${url}: ${got.map}, ${got.run.split(":")[0]}, step ${got.step})`);
       if (map !== new URLSearchParams(url).get("map")) {
         await l.page.waitForTimeout(600);
         const named = new URL(l.page.url()).searchParams.get("map");
@@ -812,23 +847,24 @@ try {
       const test = readJson(`data/${id}/malfunction_test.json`);
       const { context, page, errors, external } = await open({ url: `?map=${id}&run=optimized&step=200` });
       await ready(page);
-      check(await page.getAttribute("#btn-malfunctions", "aria-pressed") === "false" && await page.evaluate(() => window.dispatchLab.malfunctions) === false
-        && (await text(page, "#btn-malfunctions")) === "Malfunctions" && !new URL(page.url()).searchParams.has("malfunctions"),
-        `malfunctions: ${id} opens with them off, the switch beside the runs not pressed`);
-      check(await page.$$eval(".legend-item", (l) => l.every((x) => x.textContent !== "Broken down")) && await page.$$eval('.train[data-tone="broken"]', (l) => l.length) === 0, `malfunctions: ${id} without them: no broken-down train, none in the legend`);
+      check(!(await page.$eval("#switch-malfunctions", (i) => i.checked)) && await page.evaluate(() => window.dispatchLab.malfunctions) === false
+        && (await text(page, 'label:has(#switch-malfunctions)')) === "Malfunctions" && !new URL(page.url()).searchParams.has("malfunctions"),
+        `malfunctions: ${id} opens with them off, the switch beside the runs off`);
+      check(await page.$$eval(".legend-item", (l) => l.every((x) => x.textContent !== "Broken down")) && await page.$$eval('#map .train[data-tone="broken"]', (l) => l.length) === 0, `malfunctions: ${id} without them: no broken-down train, none in the legend`);
       // On: the same map, run and step, with malfunctions in the address.
-      await Promise.all([page.waitForNavigation(), page.click("#btn-malfunctions")]);
+      await flipMalfunctions(page);
       await ready(page);
       const on = new URL(page.url()).searchParams;
       check(on.get("map") === id && on.get("malfunctions") === "on" && on.get("run") === "optimized" && await stepOnScreen(page) === 200,
         `malfunctions: ${id}: the switch loads the page with malfunctions on at the same run and step (${new URL(page.url()).search})`);
-      check(await page.getAttribute("#btn-malfunctions", "aria-pressed") === "true" && await page.evaluate(() => [window.dispatchLab.malfunctions, window.dispatchLab.malfunctionSeed].join()) === `true,${mal.seed}`,
-        `malfunctions: ${id}: the switch is pressed, seed ${mal.seed}`);
+      check(await page.$eval("#switch-malfunctions", (i) => i.checked) && await page.evaluate(() => [window.dispatchLab.malfunctions, window.dispatchLab.malfunctionSeed].join()) === `true,${mal.seed}`,
+        `malfunctions: ${id}: the switch is on, seed ${mal.seed}`);
       const scores = await page.evaluate(() => Object.fromEntries([...window.dispatchLab.runs].map(([k, r]) => [k, [r.score, r.steps]])));
       check(Object.entries(ref.malfunctions.runs).every(([k, r]) => scores[k][0] === r.reward && scores[k][1] === r.steps),
         `malfunctions: ${id}: both runs score exactly what the Python runner scored with malfunctions (${Object.entries(scores).map(([k, v]) => `${k} ${v[0]} in ${v[1]} steps`).join(", ")})`);
-      const runScores = await page.$$eval(".run-switch .run-score", (l) => l.map((x) => x.textContent));
-      check(JSON.stringify(runScores) === JSON.stringify(["baseline", "optimized"].map((k) => fmt(ref.malfunctions.runs[k].reward))), `malfunctions: ${id}: the run switch shows those scores (${runScores.join(", ")})`);
+      const runScores = [];
+      for (const k of ["baseline", "optimized"]) { await pickRun(page, k); runScores.push((await kpi(page, "score")).sub); }
+      check(JSON.stringify(runScores) === JSON.stringify(["baseline", "optimized"].map((k) => `at step 200; final ${fmt(ref.malfunctions.runs[k].reward)}`)), `malfunctions: ${id}: the key figures show those scores (${runScores.join(", ")})`);
       await page.click("#tab-score");
       const verified = await page.$$eval(".compare-note.verified", (l) => l.length);
       check(verified === 2, `malfunctions: ${id}: both runs carry "same score as the Python runner" (${verified})`);
@@ -843,12 +879,12 @@ try {
       const t = fx.trace.findIndex((row, j) => j >= 100 && row.state.filter((st, i) => st === 5 && row.pos[i]).length >= 2) + 1;
       const pyBroken = fx.trace[t - 1].state.map((st, i) => (st === 5 && fx.trace[t - 1].pos[i] ? i : null)).filter((i) => i !== null);
       await page.evaluate((s) => window.dispatchLab.seek(s), t);
-      const drawn = await page.$$eval('.train[data-tone="broken"]', (l) => l.filter((g) => g.style.display !== "none").map((g) => Number(g.dataset.train)).sort((a, b) => a - b));
+      const drawn = await page.$$eval('#map .train[data-tone="broken"]', (l) => l.filter((g) => g.style.display !== "none").map((g) => Number(g.dataset.train)).sort((a, b) => a - b));
       check(JSON.stringify(drawn) === JSON.stringify(pyBroken), `malfunctions: ${id}: at step ${t} the map draws hatched exactly the trains Python has broken down on the network (${drawn.join(", ")}; Python ${pyBroken.join(", ")})`);
-      const fill = await page.$eval(`.train[data-train="${pyBroken[0]}"] .train-hex`, (el) => getComputedStyle(el).fill);
+      const fill = await page.$eval(`#map .train[data-train="${pyBroken[0]}"] .train-body`, (el) => getComputedStyle(el).fill);
       check(/url\(.*dl-hatch/.test(fill), `malfunctions: ${id}: a broken-down train is filled with the hatch (${fill})`);
       check(await text(page, "#map-situation .sit-long") === `${pyBroken.length} trains broken down on the network`, `malfunctions: ${id}: the map's line counts them (${await text(page, "#map-situation .sit-long")})`);
-      const title = await page.$eval(`.train[data-train="${pyBroken[0]}"] title`, (el) => el.textContent);
+      const title = await page.$eval(`#map .train[data-train="${pyBroken[0]}"] title`, (el) => el.textContent);
       check(/: Broken down, /.test(title), `malfunctions: ${id}: a broken-down train's title says so (${title})`);
       // The story: the first breakdown on the network, there to see on the map, and the run's score
       // without malfunctions.
@@ -857,7 +893,7 @@ try {
       await page.click("#tab-story");
       await page.click('.moment[data-kind="breakdown"]');
       await page.waitForTimeout(150);
-      const picked = await page.$eval(`.train[data-train="${fb.train}"]`, (g) => [g.style.display !== "none", g.dataset.tone, g.dataset.selected]);
+      const picked = await page.$eval(`#map .train[data-train="${fb.train}"]`, (g) => [g.style.display !== "none", g.dataset.tone, g.dataset.selected]);
       check(await stepOnScreen(page) === fb.step && JSON.stringify(picked) === JSON.stringify([true, "broken", "true"]),
         `malfunctions: ${id}: the story's first breakdown on the network jumps to step ${fb.step} and picks train ${fb.train}, drawn broken down (step ${await stepOnScreen(page)}; drawn, tone, picked: ${picked.join(", ")})`);
       const normal = await text(page, ".story-normal");
@@ -891,18 +927,18 @@ try {
       check(!external.length, `malfunctions: ${id}: no request left the site (${external.join(", ")})`);
       // The map switch keeps malfunctions on.
       const other = id === "koeln" ? "frankfurt" : "koeln";
-      await Promise.all([page.waitForNavigation(), page.click(`#map-switch button[data-map="${other}"]`)]);
+      await pickMap(page, other);
       await ready(page);
       const moved = new URL(page.url()).searchParams;
       check(moved.get("map") === other && moved.get("malfunctions") === "on" && await page.evaluate(() => window.dispatchLab.malfunctions) === true, `malfunctions: from ${id}, the map switch opens ${other} with malfunctions still on (${new URL(page.url()).search})`);
       // Off again: the runs without malfunctions, at the same run and step.
       await page.evaluate(() => { window.dispatchLab.setRun("baseline"); window.dispatchLab.seek(300); });
       await page.waitForTimeout(500);
-      await Promise.all([page.waitForNavigation(), page.click("#btn-malfunctions")]);
+      await flipMalfunctions(page);
       await ready(page);
       const off = new URL(page.url()).searchParams;
       const offScores = await page.evaluate(() => Object.fromEntries([...window.dispatchLab.runs].map(([k, r]) => [k, r.score])));
-      check(!off.has("malfunctions") && off.get("run") === "baseline" && await stepOnScreen(page) === 300 && await page.getAttribute("#btn-malfunctions", "aria-pressed") === "false"
+      check(!off.has("malfunctions") && off.get("run") === "baseline" && await stepOnScreen(page) === 300 && !(await page.$eval("#switch-malfunctions", (i) => i.checked))
         && Object.entries(refs[other].runs).every(([k, r]) => offScores[k] === r.reward),
         `malfunctions: off again on ${other}: the runs without them, at the same run and step (${new URL(page.url()).search}; ${Object.entries(offScores).map(([k, v]) => `${k} ${v}`).join(", ")})`);
       await context.close();

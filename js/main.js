@@ -335,7 +335,9 @@ function build(ctx) {
     const t = Math.floor(state.t);
     const away = state.run !== s.run || t !== s.t;
     $("#away").hidden = !away;
-    if (away) $("#away-text").textContent = `The map shows step ${count(t)} of the ${runById(state.run).label.toLowerCase()} run; this step's moment is step ${count(s.t)} of the ${runById(s.run).label.toLowerCase()} run.`;
+    if (away) $("#away-text").textContent = state.run === s.run
+      ? `The map shows step ${count(t)}; this step is about step ${count(s.t)}.`
+      : `The map shows the ${runById(state.run).label.toLowerCase()} run; this step is about the ${runById(s.run).label.toLowerCase()} run.`;
   }
 
   // The map, run, step and story step on screen live in the address, so a moment can be shared as a

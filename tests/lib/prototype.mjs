@@ -1,5 +1,5 @@
 // What differs between Victor's prototypes in the shared Vici tests (tests/tokens.mjs,
-// tests/hexagon.mjs, tests/page-icon.mjs and tests/vici-files.mjs, taken from Rebate Hunter). This
+// tests/shape.mjs, tests/page-icon.mjs and tests/vici-files.mjs, taken from Rebate Hunter). This
 // file is the one place that is Dispatch Lab's own.
 
 /** The prototype's name, as on its page (and, once listed, on its card on Victor's website). */
@@ -33,18 +33,18 @@ export const COLOUR_PAIRS = [
   ["A broken-down train: its outline on the canvas", "danger-solid", "bg-sunken", "mark"],
   ["A broken-down train: its stripes against their ground", "danger-solid", "surface", "mark"],
   ["A broken-down train: its number on its halo", "text", "surface", "text"],
-  // The runs' series colours (Vici's chart palette) on the panel, the tracks and the control bar.
-  ["Baseline series (bars, lines, swatches) on panels", "data-8", "surface", "mark"],
-  ["Optimized series on panels", "data-2", "surface", "mark"],
-  ["Baseline bar on its track", "data-8", "bg-subtle", "mark"],
-  ["Optimized bar on its track", "data-2", "bg-subtle", "mark"],
+  // The runs' series colours (Vici's two-series pair: the point and the rest) on the panel, the tracks and the control bar.
+  ["Baseline series (bars, lines, swatches) on panels", "data-rest", "surface", "mark"],
+  ["Optimized series on panels", "data-point", "surface", "mark"],
+  ["Baseline bar on its track", "data-rest", "bg-subtle", "mark"],
+  ["Optimized bar on its track", "data-point", "bg-subtle", "mark"],
   ["The leaderboard's dashed bar and reference line", "text-muted", "surface", "mark"],
   ["Chart axis labels", "chart-axis", "surface", "text"],
   ["The cursor at the step on screen", "text", "surface", "mark"],
   // The breakdown and the timetable.
   ["Breakdown: failures (collisions, stops not served, not arrived)", "danger-solid", "surface", "mark"],
   ["Breakdown: delays (late, early)", "warning-text", "surface", "mark"],
-  ["Train badges: the number in its ink hexagon", "surface", "text", "text"],
+  ["Train badges: the number in its ink square", "surface", "text", "text"],
   ["Events: a lost stop or a collision, its stripe", "danger-solid", "surface", "mark"],
   ["Events: a breakdown, its dashed stripe", "danger-solid", "surface", "mark"],
   ["Events: a delay, its stripe", "warning-text", "surface", "mark"],
@@ -105,7 +105,7 @@ export const COLOUR_PAIRS = [
  * The test reports how far apart they stay under colour-vision deficiency; it does not fail on them.
  */
 export const SEPARATIONS = [
-  ["Runs: baseline vs optimized", "data-8", "data-2"],
+  ["Runs: baseline vs optimized", "data-rest", "data-point"],
   ["Trains: on time (ink) vs blocked (its danger fill)", "text", "danger-border"],
   ["Trains: behind (warning fill) vs blocked (danger fill)", "warning-border", "danger-border"],
   ["Trains: on time (ink) vs behind (its warning fill)", "text", "warning-border"],
@@ -115,44 +115,51 @@ export const SEPARATIONS = [
 ];
 
 /**
- * The hexagon test's tour of the app (tests/hexagon.mjs): its main states, the dialogs and views on
- * the way. The page has just been opened without SKIP_INTRO and without ?map=, so it shows Köln, the
- * default map, and the guide opens by itself: all seven chapters, and the guide on a phone (the
- * pieces drawing with numbered markers and a key, the timetable in blocks). Then Köln's runs with
- * their story and situation line, and Neu-Frankfurt from the map switch: its runs, its story, its
- * middle view and its guide.
+ * The shape test's tour of the page (tests/shape.mjs): its main states, the dialogs and views on the
+ * way. The page has just been opened without SKIP_INTRO and without ?map=, so it shows Köln, the
+ * default map, and Vici's guide opens by itself: all eight chapters, and the guide on a phone (its
+ * rail a strip of numbered squares, the pieces drawing with numbered markers, the tables). Then the
+ * story's six steps on Köln from the band, its runs with their story and situation line, and
+ * Neu-Frankfurt from the map switch: its runs, its story, its middle view and its guide; then
+ * malfunctions on from the switch beside the runs.
  * visit(name, { settle }) checks the page as it is, settle ms (250) after the step.
  */
-export async function hexagonTour(page, visit) {
+export async function shapeTour(page, visit) {
+  const rail = (k) => page.click(`#guide .vc-guide__rail li:nth-child(${k}) button`);
+  const pickRun = (id) => page.click(`.dl-run-switch label[data-run="${id}"]`);
   await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
-  await page.waitForSelector(".guide-modal", { timeout: 10000 });
-  const chapters = await page.$$eval(".guide-nav-btn", (bs) => bs.map((b) => b.dataset.chapter));
-  for (const id of chapters) {
-    await page.click(`.guide-nav-btn[data-chapter="${id}"]`);
+  await page.waitForSelector("#guide[open]", { timeout: 10000 });
+  const chapters = await page.$$eval("#guide .vc-guide__chapter", (l) => l.map((c) => c.dataset.vcChapter));
+  for (const [k, id] of chapters.entries()) {
+    await rail(k + 1);
     await visit(`the guide: ${id}`);
   }
   const size = page.viewportSize();
   await page.setViewportSize({ width: 360, height: 740 });
   for (const id of ["network", "timetable", "score", "results"]) {
-    await page.click(`.guide-nav-btn[data-chapter="${id}"]`);
+    await rail(chapters.indexOf(id) + 1);
     await visit(`the guide on a phone: ${id}`);
   }
   await page.setViewportSize(size);
   await page.keyboard.press("Escape");
-  await page.waitForSelector(".guide-modal", { state: "detached", timeout: 5000 });
-  await visit("Köln: optimized run at the start, its story");
-  await page.click("#btn-play");
-  await page.waitForTimeout(1200);
-  await page.click("#btn-play");
-  await visit("Köln: optimized run after playing");
-  await page.click('.run-switch button[data-run="baseline"]');
+  await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+  for (let k = 1; k <= 6; k += 1) {
+    await page.click(`#stepper li:nth-child(${k}) button`);
+    await visit(`Köln: the story's step ${k}`);
+  }
+  await page.click("#btn-back");
+  await visit("Köln: back one step, the decision bar's Back");
+  await page.click("#stepper li:nth-child(1) button");
+  await pickRun("optimized");
+  await visit("Köln: the optimized run picked away from the step, the way back to it");
+  await pickRun("baseline");
   await page.evaluate(() => window.dispatchLab.seek(600));
   await visit("Köln: baseline at step 600: gridlock, its story");
   await page.click('.moment[data-kind="collision"]');
   await visit("Köln: a story moment picked: its train ringed");
   await page.click('.moment[data-kind="at-target"]');
   await visit("Köln: a train done as it enters, picked");
-  await page.click('.map-views button:nth-child(2)');
+  await page.click(".map-views button:nth-child(2)");
   await visit("Köln: around Stop 14");
   await page.click("#tab-trains");
   await page.click('tr[data-train="11"] .train-pick');
@@ -163,42 +170,45 @@ export async function hexagonTour(page, visit) {
   await visit("Köln: method");
   await page.evaluate(() => document.querySelector(".method-symbols").scrollIntoView());
   await visit("Köln: method: reading the map");
-  await page.click('.run-switch button[data-run="optimized"]');
+  await pickRun("optimized");
   await page.evaluate(() => window.dispatchLab.seek(50));
   await page.click("#tab-score");
   await visit("Köln: optimized run at step 50 (trains waiting at their entry), the scores and the current best");
   await page.click("#btn-end");
   await page.click("#tab-story");
   await visit("Köln: optimized run at the end, its story");
-  // Neu-Frankfurt, from the map switch in the header.
-  await Promise.all([page.waitForNavigation(), page.click('#map-switch button[data-map="frankfurt"]')]);
+  // Neu-Frankfurt, from the map switch in the band.
+  await Promise.all([page.waitForNavigation(), page.click('#map-switch label:has(input[value="frankfurt"])')]);
   await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
-  await visit("Neu-Frankfurt: optimized run at the start, its story");
-  await page.click('.run-switch button[data-run="baseline"]');
+  await visit("Neu-Frankfurt: the story's step on screen");
+  await pickRun("baseline");
   await page.evaluate(() => window.dispatchLab.seek(600));
   await visit("Neu-Frankfurt: baseline at step 600, gridlock");
   await page.click('.moment[data-kind="collision"]');
   await visit("Neu-Frankfurt: a story moment picked: its train ringed");
-  await page.click('.map-views button:nth-child(2)');
+  await page.click(".map-views button:nth-child(2)");
   await visit("Neu-Frankfurt: around the Hbf");
   await page.click("#tab-score");
   await visit("Neu-Frankfurt: the scores and the current best");
   await page.click("#btn-about");
-  await page.waitForSelector(".guide-modal", { timeout: 5000 });
-  for (const id of ["challenge", "score", "results"]) {
-    await page.click(`.guide-nav-btn[data-chapter="${id}"]`);
+  await page.waitForSelector("#guide[open]", { timeout: 5000 });
+  for (const id of ["what", "score", "results", "present"]) {
+    await rail(chapters.indexOf(id) + 1);
     await visit(`Neu-Frankfurt: the guide: ${id}`);
   }
   await page.keyboard.press("Escape");
-  // Malfunctions on, from the switch beside the runs: hatched broken-down trains, the situation line,
+  await page.waitForSelector("#guide:not([open])", { state: "attached", timeout: 5000 });
+  // Malfunctions on, from the last step's decision: hatched broken-down trains, the situation line,
   // the breakdowns among the events, the method with the test, and the guide's note.
-  await page.waitForSelector(".guide-modal", { state: "detached", timeout: 5000 });
-  await Promise.all([page.waitForNavigation(), page.click("#btn-malfunctions")]);
+  await page.click("#stepper li:nth-child(6) button");
+  await visit("Neu-Frankfurt: the decision on the last step");
+  await Promise.all([page.waitForNavigation(), page.click("#btn-next")]);
   await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
+  await visit("Neu-Frankfurt with malfunctions: the last step, the score struck through");
   await page.evaluate(() => window.dispatchLab.seek(200));
   await page.click("#tab-story");
   await visit("Neu-Frankfurt with malfunctions: trains broken down, the story");
-  await page.click('.map-views button:nth-child(2)');
+  await page.click(".map-views button:nth-child(2)");
   await visit("Neu-Frankfurt with malfunctions: around the Hbf");
   await page.click("#tab-events");
   await visit("Neu-Frankfurt with malfunctions: breakdowns among the events");
@@ -206,28 +216,27 @@ export async function hexagonTour(page, visit) {
   await page.evaluate(() => document.querySelector(".malf-test")?.scrollIntoView());
   await visit("Neu-Frankfurt with malfunctions: the method and the test");
   await page.click("#btn-about");
-  await page.waitForSelector(".guide-modal", { timeout: 5000 });
-  await page.click('.guide-nav-btn[data-chapter="results"]');
+  await page.waitForSelector("#guide[open]", { timeout: 5000 });
+  await rail(chapters.indexOf("results") + 1);
   await visit("Neu-Frankfurt with malfunctions: the guide's results");
   await page.keyboard.press("Escape");
 }
 
 /**
  * The page icon (tests/page-icon.mjs): the icon and kind for this prototype's card on Victor's
- * website (VictorPflueger/VIP, data/prototypes.js; the README gives the card to add), the colour of
- * that kind's cell (Vici's lilac for a prototype), and favicon.svg exactly.
+ * website (VictorPflueger/VIP, data/prototypes.js), and favicon.svg exactly. Vici 2.0 sets no icon
+ * in a coloured shape: the page shows the icon on its own.
  */
 export const PAGE_ICON = {
   icon: "flag",
   kind: "prototype",
-  tone: "lilac",
-  favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 103.92">
-  <!-- Dispatch Lab's page icon: Vici's flag icon in a lilac hexagon cell, the colour of a prototype's
-       card on Victor Pflüger's website. Vici's lilac 100 (#f2e9fd) and lilac 900 (#372544); the
-       icon is drawn larger and bolder than in the header so that it still reads at 16 px. -->
-  <polygon points="120,51.96 90,103.92 30,103.92 0,51.96 30,0 90,0" fill="#f2e9fd"/>
-  <g transform="translate(18 9.96) scale(3.5)" fill="none" stroke="#372544" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5.5 21 V3.8 M5.5 4.5 H17.5 L15 8.5 L17.5 12.5 H5.5"/>
+  favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img"><title>Dispatch Lab</title>
+  <!-- Dispatch Lab's page icon: Vici's flag icon, the icon of its card on Victor Pflüger's website,
+       in paper (#f3ebe7) on an ink square (#250010), as Vici 2.0 draws its own favicon. The flag is
+       drawn bolder than in the band so that it still reads at 16 px. -->
+  <path d="M0 0H120V120H0Z" fill="#250010"/>
+  <g transform="translate(12 10) scale(4)" fill="none" stroke="#f3ebe7" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M5 21.5 V3 M5 4 H19 L16 8.5 L19 13 H5"/>
   </g>
 </svg>
 `

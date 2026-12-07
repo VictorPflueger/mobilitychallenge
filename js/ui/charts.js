@@ -117,7 +117,7 @@ export function scoreOverTime(runs, { map, runList }) {
     parts.cursor.setAttribute("x1", cx.toFixed(1));
     parts.cursor.setAttribute("x2", cx.toFixed(1));
     const r = 6;
-    parts.marker.setAttribute("points", [0, 1, 2, 3, 4, 5].map((k) => `${(cx + r * Math.cos(k * Math.PI / 3)).toFixed(1)},${(cy + r * Math.sin(k * Math.PI / 3)).toFixed(1)}`).join(" "));
+    parts.marker.setAttribute("points", [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => `${(cx + a * r * 0.88).toFixed(1)},${(cy + b * r * 0.88).toFixed(1)}`).join(" "));
     parts.marker.dataset.run = selected;
     for (const l of parts.lines) l.dataset.selected = String(l.dataset.run === selected);
   }

@@ -175,7 +175,7 @@ export function guideSections(F, steps) {
         el("span", { class: "vc-bars__track" }, el("span", { class: "vc-bars__bar", "data-dl-value": Math.max(0.6, (100 * value(x)) / scale).toFixed(1) })),
         el("span", { class: "vc-bars__value" }, T(x.score)))));
     const show = (x) => (x.watch
-      ? el("p", {}, el("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", "data-dl-show": x.run === "baseline" ? "jam" : "planner" }, T(x.run === "baseline" ? "Show it on the map" : "Show the planner on the map")))
+      ? el("p", {}, el("button", { type: "button", class: "vc-button vc-button--secondary", "data-dl-show": x.run === "baseline" ? "jam" : "planner" }, T(x.run === "baseline" ? "Show it on the map" : "Show the planner on the map")))
       : "");
     const rows = sorted.map((x) => el("tr", { "data-run": x.run },
       el("th", { scope: "row" }, T(x.name)),

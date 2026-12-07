@@ -179,6 +179,8 @@
 /* Narrow panels (a container query on the map panel): the views drop under the caption, and the
    legend strip wraps to more rows (the drawing area shrinks with it). */
 @container mappanel (max-width: 720px) {
+  /* the caption and the tools stand in two rows over the drawing: the panel is taller to keep it */
+  .dl-map { min-height: 440px; }
   #map { --tools-w: 0px; }
   .map-tools { top: 92px; }
   .map-svg { top: 148px; height: calc(100% - 148px - var(--legend-h, 44px) - 24px); left: 6px; width: calc(100% - 12px); }
@@ -190,7 +192,7 @@
 /* A phone: the caption keeps the run's title (on two lines) and the situation; the step and the
    score are in the control bar and the tiles right above. */
 @container mappanel (max-width: 560px) {
-  .map-caption .cap-sub { display: none; }
+  .map-caption .run-rest { display: none; }
 }
 /* A small phone: the situation in its short words, and the tools a little tighter, so that the
    views and the grid switch share one row. */

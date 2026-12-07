@@ -39,7 +39,7 @@ function setup(id) {
   const reference = readJson(referencePath(id));
   const runs = new Map(runList.map((r) => [r.id, simulate(scenario, r.id === "baseline" ? new OrderedController() : new ReplayController(readJson(planPath(id)), r.id), { bookings: reference.runs[r.id].bookings })]));
   const F = guideFacts({ map, runList, scenario, network, runs });
-  const text = chapters(F).map((c) => [c.nav, c.title, c.lead, JSON.stringify(c.blocks)].join(" ")).join(" ");
+  const text = chapters(F).map((c) => [c.nav, c.title, c.lead, c.kinds || "", JSON.stringify(c.blocks)].join(" ")).join(" ");
   const py = Object.fromEntries(runList.map((r) => [r.id, traceFacts(r.id, data, id)]));
   const says = (str, what) => check(text.includes(str), `${id}: the guide says "${str}" (${what})`);
   const traces = Object.fromEntries(runList.map((r) => [r.id, readJson(fixturePath(id, `trace_${r.id}.json`))]));
@@ -75,7 +75,7 @@ data.schedules.forEach((s, i) => {
 check(F.trains === data.schedules.length, `trains: ${F.trains} (file ${data.schedules.length})`);
 says(`${data.schedules.length} trains`, "the number of trains");
 for (const k of F.kinds) check(kinds[k.kind] && kinds[k.kind].count === k.count && kinds[k.kind].speed === k.speed, `${k.kind}: ${k.count} trains at ${k.speed} cells a step (file: ${JSON.stringify(kinds[k.kind])})`);
-says(`${kinds.RB.count} regional trains (RB), ${kinds.ICE.count} ICEs and ${kinds["S-Bahn"].count} S-Bahns`, "trains by kind");
+says(`${kinds.RB.count} regional trains (RB), ${kinds.ICE.count} Intercity Express trains (ICE) and ${kinds["S-Bahn"].count} S-Bahns (commuter trains)`, "trains by kind, each short form written out");
 check(kinds.ICE.speed === 1 && kinds.RB.speed === 1 && kinds["S-Bahn"].speed === 0.5, "speeds: ICE and RB one cell a step, the S-Bahn one every second step (after flatland rounds 0.8 and 0.6)");
 says("one cell every second step", "the S-Bahn's pace");
 const stationIds = [...new Set(data.stations.map((s) => s.id))];
@@ -241,7 +241,7 @@ function checkKoeln({ data, rules, network, F, text, py, says, traces }) {
     const lines = data.schedules.map((x, i) => i).filter((i) => kindOf(i) === k).map(lineOf);
     check(lines.length && lines.every((l) => pre.some((p) => l.startsWith(p))), `koeln: every ${k} train runs on a line named ${pre.join(" or ")}… (${[...new Set(lines)].join(", ")})`);
   }
-  says(`${kinds.Local.count} local trains (the RB and S lines), ${kinds.Express.count} express trains (the IC and Panorama lines) and ${kinds["High-Speed"].count} high-speed trains (the ICE lines)`, "trains by kind");
+  says(`${kinds.Local.count} local trains (the Regionalbahn (RB) and S-Bahn (commuter rail) lines), ${kinds.Express.count} express trains (the Intercity (IC) and Panorama lines) and ${kinds["High-Speed"].count} high-speed trains (the Intercity Express (ICE) lines)`, "trains by kind, each short form written out");
   check(kinds["High-Speed"].speed === 1 && kinds.Express.speed === 1 && kinds.Local.speed === 0.5, "koeln: speeds: high-speed and express one cell a step, local one every second step (after flatland rounds 0.8 and 0.6)");
   says("one cell every second step", "the local trains' pace");
   says(`The scenario gives express trains ${kinds.Express.given} of a cell per step and local trains ${kinds.Local.given}`, "the speeds before rounding");
@@ -393,7 +393,7 @@ function checkMalfunctions(id) {
   const reference = { ...full, runs: full.malfunctions.runs, normal: { runs: full.runs } };
   const runs = new Map(runList.map((r) => [r.id, simulate(scenario, r.id === "baseline" ? new OrderedController() : new ReplayController(readJson(planPath(id, "malfunctions")), r.id), { bookings: reference.runs[r.id].bookings, malfunctions: mal.draws })]));
   const F = guideFacts({ map, runList, scenario, network, runs, malfunctions: { on: true, seed: mal.seed }, reference });
-  const text = chapters(F).map((c) => [c.nav, c.title, c.lead, JSON.stringify(c.blocks)].join(" ")).join(" ");
+  const text = chapters(F).map((c) => [c.nav, c.title, c.lead, c.kinds || "", JSON.stringify(c.blocks)].join(" ")).join(" ");
   const py = Object.fromEntries(runList.map((r) => [r.id, traceFacts(r.id, data, id, "malfunctions")]));
   const says = (str, what) => check(text.includes(str), `${id} with malfunctions: the guide says "${str}" (${what})`);
   const b = py.baseline;
@@ -411,7 +411,7 @@ function checkMalfunctions(id) {
   says(o.served === o.stops ? `all ${o.stops} stops are served, whatever breaks down` : `${o.served} of ${o.stops} stops are served`, "the optimized run's stops with malfunctions");
   says("Run in Python under the same breakdowns, replayed here", "where the optimized run comes from");
   says("they are on now", "the how-to says malfunctions are on");
-  says("with malfunctions on, a hatched hexagon is a train broken down, standing where it broke down", "the how-to names the broken-down trains' hatch");
+  says("with malfunctions on, a hatched square is a train broken down, standing where it broke down", "the how-to names the broken-down trains' hatch");
 }
 
 const maps = process.argv.slice(2).length ? process.argv.slice(2) : MAP_IDS;
@@ -419,9 +419,9 @@ for (const id of maps) {
   const s = setup(id);
   (id === "koeln" ? checkKoeln : checkFrankfurt)(s);
   checkLeaderboard(s);
-  s.says("The switch beside the runs turns on the challenge's malfunctions", "the Malfunctions switch, in the how-to");
+  s.says("The Malfunctions switch beside the runs, or the last step's decision, turns on the challenge's malfunctions", "the Malfunctions switch, in the how-to");
   s.says("and so does the page until you switch them on", "malfunctions are off by default");
-  check(!s.text.includes("hatched hexagon"), `${id}: without malfunctions the how-to does not mention the broken-down trains' hatch`);
+  check(!s.text.includes("hatched square"), `${id}: without malfunctions the how-to does not mention the broken-down trains' hatch`);
   checkMalfunctions(id);
 }
 

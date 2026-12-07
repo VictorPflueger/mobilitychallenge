@@ -81,7 +81,8 @@ export async function serveStatic(root, port) {
 export const NETWORK_NOISE = /Failed to load resource|net::ERR_|ERR_BLOCKED_BY_CLIENT|ERR_FAILED/;
 
 /**
- * Init script for browser contexts: marks the guide as seen, so it does not open by itself and
- * cover the controls. The smoke suite's "guide" and "once" cases and the hexagon tour run without it.
+ * Init script for browser contexts: marks the guide as seen in this tab, as Vici's guide does once a
+ * person closes it (sessionStorage "vc-guide:" + the page's path + "#guide"), so it does not open by
+ * itself and cover the page. The smoke suite's "guide" case and the shape tour run without it.
  */
-export const SKIP_INTRO = () => { try { localStorage.setItem("dl.guideSeen", "1"); } catch { /* file:// or blocked storage */ } };
+export const SKIP_INTRO = () => { try { sessionStorage.setItem(`vc-guide:${location.pathname}#guide`, "1"); } catch { /* file:// or blocked storage */ } };
