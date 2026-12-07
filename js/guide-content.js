@@ -18,12 +18,12 @@ import { amount, count, plural, score } from "./format.js";
  * lines run which: ICE lines high-speed, IC and Panorama lines express, RB and S lines local).
  */
 const KIND_TEXT = {
-  RB: { plural: "regional trains (RB)", short: "RBs", label: "RB · regional train", one: "RB", an: "an" },
-  ICE: { plural: "ICEs", short: "ICEs", label: "ICE · intercity express", one: "ICE", an: "an" },
-  "S-Bahn": { plural: "S-Bahns", short: "S-Bahns", label: "S-Bahn · commuter train", one: "S-Bahn", an: "an" },
-  "High-Speed": { plural: "high-speed trains (the ICE lines)", short: "high-speed trains", label: "High-Speed · the ICE lines", one: "high-speed", an: "a" },
-  Express: { plural: "express trains (the IC and Panorama lines)", short: "express trains", label: "Express · the IC and Panorama lines", one: "express", an: "an" },
-  Local: { plural: "local trains (the RB and S lines)", short: "local trains", label: "Local · the RB and S lines", one: "local", an: "a" }
+  RB: { plural: "regional trains (RB)", short: "RBs", label: "RB: regional train (Regionalbahn)", one: "RB", an: "an" },
+  ICE: { plural: "Intercity Express trains (ICE)", short: "ICEs", label: "ICE: Intercity Express", one: "ICE", an: "an" },
+  "S-Bahn": { plural: "S-Bahns (commuter trains)", short: "S-Bahns", label: "S-Bahn: commuter train", one: "S-Bahn", an: "an" },
+  "High-Speed": { plural: "high-speed trains (the Intercity Express (ICE) lines)", short: "high-speed trains", label: "High-Speed: the Intercity Express (ICE) lines", one: "high-speed", an: "a" },
+  Express: { plural: "express trains (the Intercity (IC) and Panorama lines)", short: "express trains", label: "Express: the Intercity (IC) and Panorama lines", one: "express", an: "an" },
+  Local: { plural: "local trains (the Regionalbahn (RB) and S-Bahn (commuter rail) lines)", short: "local trains", label: "Local: the Regionalbahn (RB) and S-Bahn (commuter rail) lines", one: "local", an: "a" }
 };
 const kindText = (kind) => KIND_TEXT[kind] || { plural: `${kind} trains`, short: `${kind} trains`, label: kind, one: kind, an: "a" };
 
@@ -255,7 +255,8 @@ export function chapters(F) {
       id: "timetable",
       nav: "Trains and timetables",
       title: "Every train has a timetable",
-      lead: `${F.trains} trains run on the network: ${kindList.slice(0, -1).join(", ")} and ${kindList[kindList.length - 1]}. Each has its own route through the stations, and a time window at each one.`,
+      lead: `${F.trains} trains run on the network, each on its own route through the stations and with a time window at each one.`,
+      kinds: `${kindList.slice(0, -1).join(", ")} and ${kindList[kindList.length - 1]}`,
       blocks: [
         { type: "kinds", kinds: F.kinds.map((k) => ({ ...k, label: kindLabel(k.kind), pace: cellsPerStep(k.speed) })) },
         { type: "timetable", example: F.example },
@@ -267,7 +268,7 @@ export function chapters(F) {
             {
               title: "Train names",
               text: koeln
-                ? `A name gives the train's line and a number: ${F.example.name} runs on the line ${F.example.line}, from ${ex[0].station} to ${ex[ex.length - 1].station}. The ICE lines are named after where they lead (Essen, Frankfurt), most others after a compass point in German (ost, west, süd and nord: east, west, south and north). ${F.loops[0][0].replace(/ \d+$/, "")} and ${F.loops[1][0].replace(/ \d+$/, "")} run the same S-Bahn loop from ${hub.name} and back, in opposite directions.`
+                ? `A name gives the train's line and a number: ${F.example.name} runs on the line ${F.example.line.replace(/_/g, " ")}, from ${ex[0].station} to ${ex[ex.length - 1].station}. The ICE lines are named after where they lead (Essen, Frankfurt), most others after a compass point in German (ost, west, süd and nord: east, west, south and north). ${F.loops[0][0].replace(/ \d+$/, "")} and ${F.loops[1][0].replace(/ \d+$/, "")} run the same S-Bahn loop from ${hub.name} and back, in opposite directions.`
                 : `A name gives the train's kind, where it runs and a number: ${F.example.name} is a regional train from ${ex[0].station} to ${ex[ex.length - 1].station}. A name with one place, like ${F.roundTrip.name}, is a round trip from there to the Hauptbahnhof and back. Hbf stands for Hauptbahnhof, FF for Flughafen (the airport), Of for Offenbach.`
             },
             { title: "Speeds", text: `The scenario gives ${givenText.slice(0, -1).join(", ")}${givenText.length > 1 ? " and " : ""}${givenText[givenText.length - 1]}. Flatland rounds every speed so that a cell takes a whole number of steps: ${roundedText.slice(0, -1).join(", ")}${roundedText.length > 1 ? ", and " : ""}${roundedText[roundedText.length - 1]}.` }
@@ -328,7 +329,7 @@ export function chapters(F) {
       title: o.served === o.stops ? "From gridlock to every stop served"
         : o.arrived === o.n ? "From gridlock to every train at its destination"
           : o.collisions === 0 && o.gridlockFrom === null ? "From gridlock to a network without collisions" : "What each dispatcher gets",
-      lead: `Dispatch Lab runs ${inWords(nRuns)} dispatchers on ${M.name}, the challenge's baseline and its own planner, and puts them next to the leaderboard's best, the target to beat. Each bar shows the points lost, on the baseline's scale: the shorter, the better.`,
+      lead: `Dispatch Lab runs ${inWords(nRuns)} dispatchers on ${M.name}, the challenge's baseline and its own planner, against the leaderboard's best, the target to beat. Each bar shows the points lost: the shorter, the better.`,
       blocks: [
         ...(F.malfunctions.on ? [{
           type: "note", tone: "info", title: "With malfunctions on",
@@ -368,15 +369,20 @@ export function chapters(F) {
       blocks: [
         {
           type: "howto", items: [
-            { area: "maps", title: "Two maps", text: "Köln, which the page opens on, and Neu-Frankfurt, the map the challenge's own runner loads: switch between them at the top of the page. Each has its own trains, timetables and runs." },
-            { area: "malfunctions", title: "Malfunctions", text: `The switch beside the runs turns on the challenge's malfunctions: trains break down at random and stand for a few steps, the same breakdowns in both runs. The challenge's runner and its leaderboard run without them${F.malfunctions.on ? "; they are on now" : ", and so does the page until you switch them on"}.` },
-            { area: "runs", title: "Runs and playback", text: `Switch between the ${inWords(nRuns)} runs at the top. Play, step through or drag the timeline; the speed buttons go up to 16 times.` },
-            { area: "map", title: "The map", text: `Each train is a hexagon. Its colour and outline show its state, as the legend under the map names them: on time, behind its timetable, standing, blocked (a dashed ring: a train is in its way right now) or stuck (a dashed ring: standing 40 steps or more past its time)${F.malfunctions.on ? "; with malfunctions on, a hatched hexagon is a train broken down, standing where it broke down" : ""}. The line under the run's name says what is going on. The faint squares under the tracks are the railway's cells (Grid, beside the views, switches them off); the honeycomb around them is only the page's background.` },
-            { area: "kpis", title: "The tiles", text: "The score so far, the run's final score against the leaderboard's best, the trains that have arrived and the stops served." },
+            { area: "maps", title: "Two maps", text: "Köln, which the page opens on, and Neu-Frankfurt, the map the challenge's own runner loads: switch between them in the band at the top. Each has its own trains, timetables and runs." },
+            { area: "malfunctions", title: "Malfunctions", text: `The Malfunctions switch beside the runs, or the last step's decision, turns on the challenge's malfunctions: trains break down at random and stand for a few steps, the same breakdowns in both runs. The challenge's runner and its leaderboard run without them${F.malfunctions.on ? "; they are on now" : ", and so does the page until you switch them on"}.` },
+            { area: "runs", title: "Runs and steps", text: `The story moves on only when you press Next, an arrow key or a clicker. Under the map, switch between the ${inWords(nRuns)} runs, step through them one step at a time or drag the timeline.` },
+            { area: "map", title: "The map", text: `Each train is a square. Its colour and outline show its state, as the legend under the map names them: on time, behind its timetable, standing, blocked (a dashed ring: a train is in its way right now) or stuck (a dashed ring: standing 40 steps or more past its time)${F.malfunctions.on ? "; with malfunctions on, a hatched square is a train broken down, standing where it broke down" : ""}. The line under the run's name says what is going on. The faint squares under the tracks are the railway's cells (Grid, beside the views, switches them off).` },
+            { area: "kpis", title: "The key figures", text: "At the top right: the score so far, the run's final score against the leaderboard's best, the trains that have arrived and the stops served." },
             { area: "panel", title: "The panel", text: "Story: what happens in the run and when. Score: where the points go. Trains: each train's timetable as it ran. Events: everything, in order. Method: how the page computes it." }
           ]
         }
       ]
     }
   ];
+}
+
+/** "Using this page": what each part of the page does (the Method tab shows it). */
+export function pageHowto(F) {
+  return chapters(F).find((c) => c.id === "page").blocks.find((b) => b.type === "howto").items;
 }

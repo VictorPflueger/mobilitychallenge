@@ -7,7 +7,7 @@
 
 import { h, svg } from "../dom.js";
 import { trackDrawing } from "../network.js";
-import { HEX, layoutLabels, stationBoxes, trainGlyph } from "./map.js";
+import { SQUARE, layoutLabels, stationBoxes, trainGlyph } from "./map.js";
 import { networkBox } from "../maps.js";
 
 /** Station names in the network drawing, on screen: 13 px, 11 px when the drawing is narrow. */
@@ -39,7 +39,7 @@ export function networkDiagram(scenario, network, map) {
   const el = svg("svg", { class: "diagram diagram-network", viewBox: box.join(" "), role: "img", "aria-label": `Map of the ${map.name} network: ${network.stations.length} stations on a grid of ${W} by ${H} cells` },
     svg("path", { class: "track", d: drawing.tracks, "vector-effect": "non-scaling-stroke" }),
     svg("path", { class: "buffer", d: drawing.buffers, "vector-effect": "non-scaling-stroke" }),
-    boxes.map((b) => svg("rect", { class: "platform", x: b.x0 + 0.08, y: b.y0 + 0.08, width: b.x1 - b.x0 - 0.16, height: b.y1 - b.y0 - 0.16, rx: 0.12, "vector-effect": "non-scaling-stroke" })),
+    boxes.map((b) => svg("rect", { class: "platform", x: b.x0 + 0.08, y: b.y0 + 0.08, width: b.x1 - b.x0 - 0.16, height: b.y1 - b.y0 - 0.16, "vector-effect": "non-scaling-stroke" })),
     names);
   // Drawn at another width (a phone, a resized window): the names again, for that width.
   if (typeof ResizeObserver === "function") {
@@ -77,9 +77,9 @@ function stretch() {
     // main line from the buffer stop, the branch after the switch, the crossing line
     svg("path", { class: "track", d: "M15 55 H160 M55 55 L75 35 H160 M135 40 V80", "vector-effect": "non-scaling-stroke" }),
     svg("path", { class: "buffer", d: "M15 50 V60", "vector-effect": "non-scaling-stroke" }),
-    svg("rect", { class: "platform", x: 91, y: 31, width: 28, height: 8, rx: 1, "vector-effect": "non-scaling-stroke" }),
-    svg("rect", { class: "platform", x: 91, y: 51, width: 28, height: 8, rx: 1, "vector-effect": "non-scaling-stroke" }),
-    svg("rect", { class: "level-free", x: 132, y: 52, width: 6, height: 6, rx: 0.8, "vector-effect": "non-scaling-stroke" }),
+    svg("rect", { class: "platform", x: 91, y: 31, width: 28, height: 8, "vector-effect": "non-scaling-stroke" }),
+    svg("rect", { class: "platform", x: 91, y: 51, width: 28, height: 8, "vector-effect": "non-scaling-stroke" }),
+    svg("rect", { class: "level-free", x: 132, y: 52, width: 6, height: 6, "vector-effect": "non-scaling-stroke" }),
     svg("rect", { class: "diagram-cell", x: 20, y: 10, width: 10, height: 10 }),
     trainGlyph({ x: 35, y: 55, size: 4.2 }),
     svg("path", { class: "diagram-arrow", d: "M43 51 L47 55 L43 59" })
@@ -103,7 +103,7 @@ function marker({ x, y, tx, ty }, n) {
   const edge = cy + (above ? 1 : -1) * MARKER_R * 0.866;
   return svg("g", { class: "diagram-marker" },
     svg("path", { class: "diagram-leader", d: `M${x} ${y} L${tx} ${edge}` }),
-    svg("polygon", { class: "diagram-marker-hex", points: HEX(MARKER_R), transform: `translate(${tx} ${cy})` }),
+    svg("polygon", { class: "diagram-marker-box", points: SQUARE(MARKER_R), transform: `translate(${tx} ${cy})` }),
     svg("text", { class: "diagram-marker-num", x: tx, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, String(n)));
 }
 
@@ -116,8 +116,9 @@ export function piecesDiagram() {
     stretch(), PIECES.map(callout));
   const keyed = svg("svg", { class: "diagram diagram-pieces diagram-pieces--key", viewBox: `-6 ${-2 * MARKER_R - 5} 172 ${80 + 4 * MARKER_R + 10}`, role: "img", "aria-label": PIECES_LABEL },
     stretch(), PIECES.map((p, i) => marker(p, i + 1)));
-  const key = h("ol", { class: "diagram-key" }, PIECES.map((p, i) =>
-    h("li", {}, h("span", { class: "diagram-key-num", "aria-hidden": "true" }, String(i + 1)),
+  // The key of the numbered drawing, part of the same drawing: one line per marker.
+  const key = h("div", { class: "diagram-key" }, PIECES.map((p, i) =>
+    h("p", {}, h("span", { class: "diagram-key-num", "aria-hidden": "true" }, String(i + 1)),
       h("span", {}, h("strong", {}, p.lines[0]), p.lines.length > 1 ? ` ${p.lines.slice(1).join(" ")}` : ""))));
   return h("div", { class: "diagram-pieces-wrap" }, labelled, keyed, key);
 }

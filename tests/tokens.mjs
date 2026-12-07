@@ -36,12 +36,14 @@ const SHELL_PAIRS = [
   ["Subtle text on the page", "text-subtle", "bg", "text"],
   ["Subtle text on quiet fills", "text-subtle", "bg-subtle", "text"],
   ["Merlot text (your turn, your decisions) on panels", "accent-text", "surface", "text"],
-  ["Merlot text on its soft tint", "accent-text", "accent-soft", "text"],
+  ["The claim's figure on the highlighter", "text", "highlight", "text"],
   ["Primary button and Approve", "on-accent", "accent", "text"],
   ["Primary button, hovered", "on-accent", "accent-hover", "text"],
   ["Primary button, pressed", "on-accent", "accent-pressed", "text"],
-  ["Secondary button and a pressed toggle", "on-accent-soft", "accent-soft", "text"],
-  ["Secondary button, hovered", "on-accent-soft", "accent-soft-hover", "text"],
+  ["A pressed toggle or a checked segment (ink fill)", "on-accent", "accent", "text"],
+  ["The band: its words", "on-band", "band", "text"],
+  ["The band: its quieter words (the stepper's other steps)", "on-band-muted", "band", "text"],
+  ["The band: a hovered control", "on-band", "band-hover", "text"],
   ["Links", "text-link", "surface", "text"],
   ["Tooltips", "text-inverse", "surface-inverse", "text"],
   ["Danger text on its tint (alerts, tags, KPI tiles)", "danger-text", "danger-bg", "text"],
@@ -52,15 +54,13 @@ const SHELL_PAIRS = [
   ["Success text on panels", "success-text", "surface", "text"],
   ["Info (checking) text on its tint", "info-text", "info-bg", "text"],
   ["Info text on panels", "info-text", "surface", "text"],
-  ["AI text (lilac) on its tint: AI tags, hypotheses, revisions", "feature-text", "feature-bg", "text"],
-  ["AI text on panels", "feature-text", "surface", "text"],
   ["Plain tags", "neutral-text", "neutral-bg", "text"],
   ["Count badges", "on-accent", "accent", "text"],
   ["Focus ring on panels", "focus", "surface", "mark"],
   ["Focus ring on the page and the control bar", "focus", "bg", "mark"],
   ["Focus ring on quiet fills", "focus", "bg-subtle", "mark"],
   ["Focus ring on the canvas", "focus", "bg-sunken", "mark"],
-  ["Focus ring on a soft merlot fill", "focus", "accent-soft", "mark"],
+  ["Focus ring on a selected item", "focus", "surface-selected", "mark"],
   ["Inputs and outlined buttons: their border", "border-strong", "surface", "mark"],
   ["Outlined buttons on the page and the control bar", "border-strong", "bg", "mark"],
   ["A primary button's fill on panels", "accent", "surface", "mark"],
@@ -69,7 +69,6 @@ const SHELL_PAIRS = [
   ["Warning: icons and outlines", "warning-text", "surface", "mark"],
   ["Success: icons, ticks and outlines", "success-solid", "surface", "mark"],
   ["Info: icons and the checking pulse", "info-solid", "surface", "mark"],
-  ["AI: the sparkle and its outlines", "feature-solid", "surface", "mark"],
   ["Ink marks: the rail's done steps, neutral icons", "neutral-solid", "surface", "mark"],
   ["The simulation's tape: one stripe against the other", "text", "surface", "mark"],
   ["The simulation's word on the tape's wash", "text", "bg-subtle", "text"]
@@ -90,7 +89,7 @@ const SHELL_SEPARATIONS = [
   ["Comparison bars: the response cost vs doing nothing (danger)", "info-solid", "danger-solid"],
   ["Merlot text (your decision) vs danger", "accent-text", "danger-solid"],
   ["Merlot fill (primary button, LIVE) vs danger", "accent", "danger-solid"],
-  ["The soft merlot tint vs danger's tint", "accent-soft", "danger-bg"],
+  ["The highlighter vs danger's tint", "highlight", "danger-bg"],
   ["A selected item's tint vs danger's tint", "surface-selected", "danger-bg"]
 ];
 const MIN_SEPARATION = 0.1;
@@ -160,7 +159,10 @@ for (const dir of ["css", "js"]) {
 }
 const html = await readFile(path.join(APP_ROOT, "index.html"), "utf8");
 for (const m of html.matchAll(/var\(\s*(--vc-[a-z0-9-]+)/g)) if (!used.has(m[1])) used.set(m[1], "index.html");
-const unknown = [...used].filter(([n]) => !defined.has(n));
+// Vici's settable hooks: names its own stylesheet reads with a fallback but never sets (--vc-gutter, the
+// screen's side margin). A page may read one too, with the same fallback, and stays in line with Vici.
+const hooks = new Set([...css.matchAll(/var\(\s*(--vc-[a-z0-9-]+)\s*,/g)].map((m) => m[1]).filter((n) => !defined.has(n)));
+const unknown = [...used].filter(([n]) => !defined.has(n) && !hooks.has(n));
 for (const [n, where] of unknown) { failures += 1; console.log(`FAIL  ${where} uses ${n}, which Vici does not define`); }
 console.log(`${unknown.length ? "FAIL" : "PASS"}  the app names ${used.size} Vici tokens; ${unknown.length ? `${unknown.length} unknown` : "all exist"}\n`);
 

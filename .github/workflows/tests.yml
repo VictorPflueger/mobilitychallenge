@@ -1,6 +1,8 @@
 # Runs the Node.js and browser suites on every push to this branch (tests/README.md). The page itself
 # has no build step and no dependencies; Playwright is installed here only for the browser suites.
 # The Python checks (tools/) need flatland and the planner, and run where those are installed.
+# Vici's own checks run from ViciDesign at the commit the whole Vici 2.0 rebuild is pinned to
+# (vici/README.md names it); the checkouts go under .ci/, which no check scans as part of the site.
 name: tests
 
 on:
@@ -16,16 +18,24 @@ concurrency:
 
 jobs:
   node:
-    name: Engine against flatland, map data, story and guide figures, train motion, colours, page icon, Vici's files (Node.js only)
+    name: Engine against flatland, map data, story and guide figures, train motion, colours, page icon, Vici's files and page check, the case unchanged, the docs (Node.js only)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: The challenge's main branch, for the map comparison
         uses: actions/checkout@v4
         with:
           ref: main
-          path: challenge
+          path: .ci/challenge
+      - name: ViciDesign at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: VictorPflueger/ViciDesign
+          ref: bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235
+          path: .ci/ViciDesign
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,7 +43,17 @@ jobs:
         shell: bash
         run: node tests/run-all.mjs tokens page-icon vici-files data engine negctl story guide glide 2>&1 | tee "$RUNNER_TEMP/node.log"; exit "${PIPESTATUS[0]}"
         env:
-          DL_CHALLENGE: challenge
+          DL_CHALLENGE: .ci/challenge
+          DL_VICI: .ci/ViciDesign
+      - name: Vici's files at the pin, Vici's page check, the case and the tests kept, the docs
+        shell: bash
+        run: |
+          set -o pipefail
+          { node tests/vici-files.mjs --vici .ci/ViciDesign --commit bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235 \
+            && node tests/vici-check.mjs --vici .ci/ViciDesign \
+            && node tests/case-unchanged.mjs c86994b \
+            && node tests/case-unchanged.mjs c86994b --tests \
+            && node tests/docs.mjs; } 2>&1 | tee -a "$RUNNER_TEMP/node.log"
       # Each failed check as an annotation, so it shows on the run's summary page.
       - if: failure()
         shell: bash
@@ -42,10 +62,16 @@ jobs:
   browser:
     name: Browser suites (Playwright, Chromium)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: node
     steps:
       - uses: actions/checkout@v4
+      - name: ViciDesign at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: VictorPflueger/ViciDesign
+          ref: bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235
+          path: .ci/ViciDesign
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -57,7 +83,18 @@ jobs:
       - run: npm install -g playwright@1.56.0 && npx playwright install --with-deps chromium
       - name: Run the suites
         shell: bash
-        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs smoke layout hexagon 2>&1 | tee "$RUNNER_TEMP/browser.log"; exit "${PIPESTATUS[0]}"
+        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs smoke layout shape exhibit 2>&1 | tee "$RUNNER_TEMP/browser.log"; exit "${PIPESTATUS[0]}"
+        env:
+          DL_TEST_OUT: ${{ runner.temp }}/dispatch-lab-tests
+      - name: Nothing kept, records by name, Vici's guide test, 30 s idle on every step
+        shell: bash
+        run: |
+          set -o pipefail
+          export NODE_PATH="$(npm root -g)"
+          { node tests/exhibit.mjs storage \
+            && node tests/exhibit.mjs ids --vici .ci/ViciDesign \
+            && node tests/guide-render.mjs --vici .ci/ViciDesign \
+            && node tests/idle.mjs; } 2>&1 | tee -a "$RUNNER_TEMP/browser.log"
         env:
           DL_TEST_OUT: ${{ runner.temp }}/dispatch-lab-tests
       - if: failure()

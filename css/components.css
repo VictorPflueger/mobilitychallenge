@@ -1,27 +1,22 @@
-/* Dispatch Lab — the app's settings for Vici's components (buttons, icon buttons, tags, tooltips),
- * and the run switch and the playback speed, which Vici has no component for. As in Rebate Hunter,
- * text and targets keep projector sizes: nothing clickable is smaller than 40 px (DESIGN.md,
- * deviations). */
+/* Dispatch Lab: the page's settings for Vici's components, and the map's tools (its two views and the
+ * grid switch), toggle buttons drawn in Vici's segmented look. Targets keep projector sizes: nothing
+ * clickable is smaller than 40 px (DESIGN.md, deviations). */
 
 /* Buttons ------------------------------------------------------------------------------------ */
-.vc-button { --_h: var(--hit); --_fs: var(--vc-font-size-md); white-space: nowrap; }
-.vc-button.button-compact { --_h: 40px; --_px: 14px; --_fs: var(--vc-font-size-sm); }
+.vc-button { white-space: nowrap; }
 .vc-button[aria-disabled="true"],
 .vc-icon-button[aria-disabled="true"] { pointer-events: auto; }
 .vc-button[aria-disabled="true"]:hover,
 .vc-button[aria-disabled="true"]:active { background: var(--_bg); translate: none; }
-
-/* Icon buttons: a 44 px hexagon cell. */
-.vc-icon-button { --_h: var(--hit); }
 
 /* A button's words that give way to its icon on small screens: its tooltip names it then. */
 .vc-tooltip-anchor:has(> button .btn-text) > .vc-tooltip { visibility: var(--words-tip, hidden); }
 /* A tooltip shows on hover and on keyboard focus, not when a dialog moves the focus after a click. */
 .vc-tooltip-anchor:not(:hover):not(:has(:focus-visible)) > .vc-tooltip { visibility: hidden; }
 
-/* Toggle groups (the run switch, the speed) ---------------------------------------------------- */
-/* Groups of toggle buttons with aria-pressed, drawn like Vici's segmented control (Vici's own is a
-   radio group, which would change the keyboard path). 44 px in all. */
+/* The map's tools ------------------------------------------------------------------------------ */
+/* Toggle buttons with aria-pressed (a view, the grid), drawn like Vici's segmented control: square,
+   the one pressed filled with ink. 44 px in all. */
 .segmented {
   display: inline-flex;
   gap: 2px;
@@ -50,24 +45,15 @@
 }
 .segmented button:hover { color: var(--vc-text); }
 .segmented button[aria-pressed="true"] {
-  background: var(--vc-surface);
-  color: var(--vc-text);
-  box-shadow: var(--vc-shadow-sm), 0 0 0 1px var(--vc-border-subtle);
+  background: var(--vc-text);
+  color: var(--vc-bg);
 }
 .segmented button:focus-visible { outline-offset: 1px; }
 
-/* The run switch: each run's series swatch (a hexagon in its chart colour) and its final score. */
-.run-switch button { gap: 8px; padding: 0 12px; }
-.run-switch .run-score { color: var(--vc-text-subtle); font-weight: var(--vc-weight-medium); font-size: var(--vc-font-size-sm); }
-.run-switch button[aria-pressed="true"] .run-score { color: var(--vc-text-muted); }
-
-/* A run's series swatch: a flat-top hexagon in the run's colour. */
-.run-swatch { display: inline-block; flex: none; width: calc(13px * 1.1547); height: 13px; clip-path: var(--vc-hex); background: var(--run-color, var(--vc-text)); }
+/* A run's series swatch: a square in the run's colour. */
+.run-swatch { display: inline-block; flex: none; width: 13px; height: 13px;  background: var(--run-color, var(--vc-text)); }
 [data-run="baseline"] { --run-color: var(--run-baseline); }
 [data-run="optimized"] { --run-color: var(--run-optimized); }
 
-/* Tags ----------------------------------------------------------------------------------------- */
-.vc-tag { --_h: 26px; font-size: var(--fs-xs); }
-
-/* The fjord tag of a checked score: the browser's score is the Python runner's to the last digit. */
+/* The info tag of a checked score: the browser's score is the Python runner's to the last digit. */
 .verified-tag .vc-icon { color: var(--vc-info-solid); }

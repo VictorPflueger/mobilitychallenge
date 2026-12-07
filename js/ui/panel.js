@@ -163,7 +163,7 @@ export function createPanel(root, ctx) {
       const next = nextOf(id);
       clear(storyHolder).append(
         h("section", { class: "story-intro" },
-          h("div", { class: "story-head" }, h("span", { class: "run-swatch", "aria-hidden": "true" }), h("h3", {}, r.title)),
+          h("div", { class: "story-head" }, h("span", { class: "run-swatch", "aria-hidden": "true" }), h("h2", {}, r.title)),
           h("p", {}, r.does),
           h("p", { class: "story-facts-label" }, "At the end of the run"),
           h("ul", { class: "story-facts", "aria-label": "At the end of the run" },
@@ -173,11 +173,11 @@ export function createPanel(root, ctx) {
             M ? h("li", {}, h("strong", {}, count(facts.breakdowns)), h("span", {}, facts.breakdowns === 1 ? "breakdown" : "breakdowns")) : null,
             h("li", {}, h("strong", {}, score(run.score)), h("span", {}, "score")))),
         h("section", {},
-          h("h3", {}, "What happens"),
+          h("h2", {}, "What happens"),
           h("p", { class: "panel-hint" }, icon("info", 16), "Pick a moment to jump to it on the map."),
           h("ol", { class: "story-moments" }, momentButtons.map((b) => h("li", {}, b)))),
         h("section", {},
-          h("h3", {}, `Why it scores ${score(run.score)}`),
+          h("h2", {}, `Why it scores ${score(run.score)}`),
           M ? h("p", { class: "story-normal" }, withoutMalfunctions(id, run)) : null,
           lost.length
             ? h("ul", { class: "story-why" }, lost.slice(0, 4).map((k) => h("li", { dataset: { tone: k.tone } },
@@ -365,7 +365,7 @@ export function createPanel(root, ctx) {
     detailHolder.appendChild(h("section", { class: "vc-card train-detail", "aria-label": `Timetable of train ${i}` },
       h("div", { class: "train-detail-head" },
         h("span", { class: "train-badge big", "aria-hidden": "true" }, String(i)),
-        h("div", {}, h("h3", {}, `${tr.name}`), h("p", {}, `${tr.kind} · ${tr.line} · ${a.maxSpeed === 1 ? "full speed" : "half speed"} · now: ${st.word.toLowerCase()}`)),
+        h("div", {}, h("h2", {}, `${tr.name}`), h("p", {}, `${tr.kind} · ${tr.line} · ${a.maxSpeed === 1 ? "full speed" : "half speed"} · now: ${st.word.toLowerCase()}`)),
         close),
       h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact timetable" },
         h("caption", { class: "vc-visually-hidden" }, `Timetable of train ${i}: due and actual steps`),
@@ -447,14 +447,14 @@ export function createPanel(root, ctx) {
       : `at every step of the ${nRuns} runs (${runSteps.slice(0, -1).map(count).join(", ")} and ${count(runSteps[runSteps.length - 1])} steps)`;
     return void p.append(
       h("section", { class: "method" },
-        h("h3", {}, "What runs in your browser"),
+        h("h2", {}, "What runs in your browser"),
         h("p", {}, `The challenge's Python environment, flatland-rl 4.2.2 with the challenge's reward rules, ported to JavaScript line by line: the trains' acceleration and braking, the state machine, how conflicts between trains are resolved, the level-free crossings and every penalty. When the page opens, it simulates the ${nRuns} runs of ${map.name} and scores them itself.`),
-        h("h3", {}, "How it is checked"),
+        h("h2", {}, "How it is checked"),
         h("p", {}, `The port was compared with the Python runner step by step: every train's position, direction, state, speed${M ? ", malfunction counter" : ""} and reward ${stepsText}, with no tolerance. The scores match to the last digit, and so does every line of the breakdown under Score: each penalty term was checked against the terms the Python reward function itself computes. Planted errors in the dynamics, the conflict rule, the map, a penalty or the breakdown are caught by the same comparison.`),
         h("p", { class: "method-check" }, icon("check", 16), `Python ${ref.python}, flatland-rl ${ref.flatland}; scores ${runList.map((r) => `${r.label.toLowerCase()} ${score(ref.runs[r.id].reward)}`).join(", ")}.`),
-        h("h3", {}, "The runs"),
+        h("h2", {}, "The runs"),
         h("ul", { class: "method-runs" }, runsInfo),
-        h("h3", {}, "Reading the map"),
+        h("h2", {}, "Reading the map"),
         h("ul", { class: "method-symbols" },
           symbol(trainSwatch("ontime", "moving"), "On time", "a train running within its timetable."),
           symbol(trainSwatch("late", "moving"), "Behind timetable", "past the latest arrival at its next stop; it stays filled when it stands."),
@@ -467,7 +467,7 @@ export function createPanel(root, ctx) {
           symbol(trackGlyph("platform"), "Platforms", "a station's platforms; the stops of the train picked in the Trains tab get an ink frame."),
           symbol(trackGlyph("buffer"), "Buffer stop", "the end of a track, where trains enter and leave the map."),
           symbol(trackGlyph("cell"), "Grid cells", "the faint squares under the network: each holds one piece of track, and a train fills one. Grid, at the top of the map, switches them off.")),
-        h("h3", {}, "How the score works"),
+        h("h2", {}, "How the score works"),
         h("p", {}, `The score is minus the sum of all penalties: the closer to zero, the better. The challenge scales its penalties to the episode's ${count(scenario.maxSteps)} steps:`),
         h("ul", { class: "method-penalties" },
           h("li", {}, h("strong", {}, "Collision: "), `${amount(P.crash)} × the train's speed when a moving train is stopped by another.`),
@@ -478,7 +478,7 @@ export function createPanel(root, ctx) {
         ...runList.map((r) => hashOrderSentence(r)).filter(Boolean).map((text) => h("p", { class: "method-hash" }, text)),
         h("p", {}, floorSentence()),
         ...malfunctionSection(),
-        h("h3", {}, "Limits"),
+        h("h2", {}, "Limits"),
         h("p", {}, limitsText()),
         h("p", { class: "muted" }, `The map is the challenge's data/maps/${map.file}, unchanged. Station names come from its line names; stations no line names stay numbered.`)));
 
@@ -596,14 +596,14 @@ export function createPanel(root, ctx) {
     // two runs fare over the seeds tools/malfunction_test.py tried (data/<map>/malfunction_test.json).
     function malfunctionSection() {
       if (!M) {
-        return [h("h3", {}, "Malfunctions"),
+        return [h("h2", {}, "Malfunctions"),
           h("p", {}, "Off, as in the challenge's runner and on its leaderboard. The challenge's loader can switch them on, and its final ran with fixed disruptions (T-Systems' whitepaper, October 2026). The Malfunctions switch beside the runs shows both runs with the loader's malfunctions: trains breaking down at random.")];
       }
       const lo = malfunctions.brokenSteps[0];
       const hi = malfunctions.brokenSteps[1];
       const pct = (malfunctions.probability * 100).toFixed(1);
       const out = [
-        h("h3", {}, "Malfunctions"),
+        h("h2", {}, "Malfunctions"),
         h("p", {}, `On: trains break down at random, as the challenge's loader makes them when asked (scenario_loader.load(..., use_malfunctions=True), flatland's ParamMalfunctionGen); its runner and the leaderboard run without them, and the fixed disruptions of the challenge's final are not public. In every step every train breaks down with a probability of ${pct} % (1 − e^−${malfunctions.rate}), unless a breakdown is still running, and then stands for ${lo} to ${hi} steps: a train on the network stops where it is, a train not yet on it enters later. A breakdown has no penalty of its own; it costs the delays and the lost stops it causes.`),
         h("p", {}, `Flatland draws the breakdowns from its own random generator, which the loader seeds from the system, so no two runs of it meet the same ones. The page's runs seed it with ${malfunctions.seed} (env._seed(${malfunctions.seed}) before the episode), so they can be repeated, and both runs meet the same breakdowns: flatland draws for every train in every step, whatever the trains do. Your browser cannot repeat numpy's generator, so it replays the ${count(malfunctions.draws.length)} breakdowns the generator draws over the map's ${count(scenario.maxSteps)} steps, as recorded in Python; a draw that falls on a train already broken down or already arrived changes nothing.`)
       ];
@@ -622,7 +622,7 @@ export function createPanel(root, ctx) {
       const shown = opt.find((x) => x.seed === malfunctions.seed);
       const rank = shown ? opt.map((x) => x.reward).sort((a, b) => b - a).indexOf(shown.reward) + 1 : null;
       return [
-        h("h3", {}, `The runs over ${plural(opt.length, "seed")}`),
+        h("h2", {}, `The runs over ${plural(opt.length, "seed")}`),
         h("p", {}, `The same two dispatchers through the challenge's runner with malfunctions on, seeded 1 to ${count(opt.length)} (tools/malfunction_test.py): the optimized run on every seed, the baseline on the first ${count(base.length)}. Each seed breaks other trains down at other steps.`),
         h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact malf-test" },
           h("caption", { class: "vc-visually-hidden" }, "Both runs with malfunctions on, over many seeds"),
