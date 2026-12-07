@@ -29,7 +29,7 @@ const list = pages(APP_ROOT);
 if (!list.length) { console.error("No HTML page found."); process.exit(1); }
 const failed = [];
 for (const p of list) {
-  const r = spawnSync(process.execPath, [checker, p], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [checker, p, "--vici", vici], { encoding: "utf8" });
   const out = `${r.stdout}${r.stderr}`;
   const ok = r.status === 0 && /^PAGE OK\s*$/m.test(out);
   console.log(`${ok ? "PASS" : "FAIL"}  ${path.relative(APP_ROOT, p)}`);
