@@ -294,7 +294,7 @@ function checkKoeln({ data, rules, network, F, text, py, says, traces }) {
     const ed = k === ex.rows.length - 1 ? null : tt.earliest_departures[ex.train][k];
     check(r.arriveBy === la && r.leaveFrom === ed, `koeln: example row ${k + 1}, ${r.station}: arrive by ${r.arriveBy}, leave from ${r.leaveFrom} (file ${la}, ${ed})`);
   });
-  says(`${ex.name} runs on the line ${lineOf(first)}, from ${ex.rows[0].station} to ${ex.rows[ex.rows.length - 1].station}`, "the example's line");
+  says(`${ex.name} runs on the line ${lineOf(first).replace(/_/g, " ")}, from ${ex.rows[0].station} to ${ex.rows[ex.rows.length - 1].station}`, "the example's line");
 
   // Names: ICE lines lead to Essen and Frankfurt; most others carry a compass point; the S-Bahn loops.
   const iceLines = data.lines.filter((l) => l.name.startsWith("ICE"));

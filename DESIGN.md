@@ -32,7 +32,7 @@ Every colour is one of Vici's semantic tokens, so both themes follow from one se
 | On time | filled | ink |
 | Behind its timetable | filled, also when standing | warning fill, warning outline |
 | Standing (at a platform or holding) | hollow | ink outline |
-| Blocked by a train in its way | filled, with a dashed ring that pulses | danger fill and outline |
+| Blocked by a train in its way | filled, with a dashed ring | danger fill and outline |
 | Stuck (standing 40 steps past its time) | hollow, with the dashed ring | danger outline on the danger background |
 | Broken down (malfunctions on) | hatched at 45°, like a closed track, its number on a halo of the surface | danger stripes and outline on the surface |
 | Selected | an ink ring around it | — |

@@ -92,10 +92,7 @@
 .train:hover .train-ring { display: inline; stroke: var(--vc-border-strong); stroke-width: 0.14; }
 .train[data-selected="true"]:hover .train-ring { stroke: var(--vc-text); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .train[data-tone="blocked"] .train-alert { animation: alertPulse 1.2s ease-in-out infinite; }
-}
-@keyframes alertPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+/* The blocked ring stands still: nothing on the page moves or blinks by itself (WCAG 2.2.2). */
 
 /* ---- the floating caption (as on the Navigator's map) ------------------------------------------ */
 .map-caption {
