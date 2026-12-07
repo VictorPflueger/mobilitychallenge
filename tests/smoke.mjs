@@ -298,7 +298,7 @@ try {
     await page.click("#tab-trains");
     check((await page.$$("table.trains tbody tr")).length === 19, "panel: the trains table lists 19 trains");
     await page.click('tr[data-train="11"] .train-pick');
-    check(await page.isVisible(".train-detail") && (await text(page, ".train-detail h3")) === "RB FF Of 1", "panel: picking train 11 opens its timetable");
+    check(await page.isVisible(".train-detail") && (await text(page, ".train-detail h2")) === "RB FF Of 1", "panel: picking train 11 opens its timetable");
     check((await page.$$(".timetable tbody tr")).length === 4, "panel: the timetable has its origin, two stops and its destination");
     check(await page.getAttribute('#map .train[data-train="11"]', "data-selected") === "true", "panel: the map rings the picked train");
     await page.click(".train-close");

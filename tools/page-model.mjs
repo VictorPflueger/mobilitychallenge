@@ -1,7 +1,7 @@
 // The page's model in Node.js, as js/main.js builds it in the browser: one map's scenario, its runs
 // simulated by the page's own engine (with or without the challenge's malfunctions), the runs' facts,
 // the guide's facts and the story's steps. tools/build-page.mjs writes the page's static parts from it,
-// and the tests read it (tests/guide.mjs, tests/steps.mjs).
+// and tests/docs.mjs reads what it wrote into index.html.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

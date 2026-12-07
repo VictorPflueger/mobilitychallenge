@@ -159,7 +159,10 @@ for (const dir of ["css", "js"]) {
 }
 const html = await readFile(path.join(APP_ROOT, "index.html"), "utf8");
 for (const m of html.matchAll(/var\(\s*(--vc-[a-z0-9-]+)/g)) if (!used.has(m[1])) used.set(m[1], "index.html");
-const unknown = [...used].filter(([n]) => !defined.has(n));
+// Vici's settable hooks: names its own stylesheet reads with a fallback but never sets (--vc-gutter, the
+// screen's side margin). A page may read one too, with the same fallback, and stays in line with Vici.
+const hooks = new Set([...css.matchAll(/var\(\s*(--vc-[a-z0-9-]+)\s*,/g)].map((m) => m[1]).filter((n) => !defined.has(n)));
+const unknown = [...used].filter(([n]) => !defined.has(n) && !hooks.has(n));
 for (const [n, where] of unknown) { failures += 1; console.log(`FAIL  ${where} uses ${n}, which Vici does not define`); }
 console.log(`${unknown.length ? "FAIL" : "PASS"}  the app names ${used.size} Vici tokens; ${unknown.length ? `${unknown.length} unknown` : "all exist"}\n`);
 

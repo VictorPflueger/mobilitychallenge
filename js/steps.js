@@ -123,7 +123,7 @@ export function storySteps({ map, facts, runs, malfunctions = { on: false }, nor
           : { before: "With breakdowns the planner scores ", mark: score(oScore), after: `, ${points(best - oScore)} points short of the best.` },
         sub: `The best entry's ${count(best)} is the top of the challenge's leaderboard; a score nearer zero is better.`,
         turn: `Switch the breakdowns off? Both runs are simulated again without them: Score goes back to ${normal ? score(normal.optimized) : "the score without them"}.`,
-        decision: { primary: "Switch breakdowns off", secondary: "Keep them on" }
+        decision: { primary: "Switch malfunctions off", secondary: "Keep them on" }
       }
       : {
         id: "breakdowns",
@@ -134,7 +134,7 @@ export function storySteps({ map, facts, runs, malfunctions = { on: false }, nor
         claim: { before: "Would the planner still beat ", mark: count(best), after: " if trains broke down at random?" },
         sub: "The challenge's runner can switch on malfunctions: trains then stop at random for a while, and every plan has to cope.",
         turn: "Switch on the challenge's malfunctions? Trains then break down at random, the same breakdowns in both runs, and every key figure is worked out again.",
-        decision: { primary: "Switch breakdowns on", secondary: "Leave them off" }
+        decision: { primary: "Switch malfunctions on", secondary: "Leave them off" }
       }
   ];
   return steps.map((s, i) => ({ ...s, index: i, number: i + 1 }));

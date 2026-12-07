@@ -262,6 +262,7 @@ function build(ctx) {
     $("#claim").innerHTML = claimHtml(s);
     $("#claim-sub").innerHTML = marked(s.sub); // escaped, its proper names marked
     $("#relation").hidden = i !== 0;
+    kpis.begin();
     writeTurn(s);
     panel.show(s.tab);
     select(s.train ?? null, { keepTab: true });
@@ -324,6 +325,8 @@ function build(ctx) {
     const el = document.activeElement;
     if (document.querySelector("dialog[open]")) return;
     if (el && el.closest("input, select, textarea, [role=tab], [role=tablist], [role=radiogroup], [role=slider], .vc-segmented")) return;
+    // Inside the story panel and its tables the keys scroll, as they do anywhere else.
+    if (el && el.closest("#panel-wrap, .vc-table-wrap")) return;
     e.preventDefault();
     if (forward && !steps[state.story].decision) openStep(state.story + 1);
     else if (backward) openStep(state.story - 1, { instant: true });
@@ -416,6 +419,7 @@ function buildMapSwitch(current, getState, malfunctionsOn) {
       const p = new URLSearchParams({ map: m.id });
       if (malfunctionsOn) p.set("malfunctions", "on");
       p.set("story", String(st.story + 1));
+      if (m.runs.includes(st.run)) p.set("run", st.run);
       location.assign(`${location.pathname}?${p}`);
     });
   }

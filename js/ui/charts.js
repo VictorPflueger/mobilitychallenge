@@ -44,7 +44,7 @@ export function comparison(runs, { map, runList, selected, verified, onPick, mal
   }
   return h("figure", { class: "vc-chart compare" },
     h("figcaption", {}, h("span", { class: "vc-chart__title" }, `${inWords(rows.length)} scores on the same scenario`),
-      h("span", { class: "vc-chart__subtitle" }, `Points lost on ${map.file.replace(/\.json$/, "")}${malfunctions.on ? `, the runs with malfunctions (seed ${malfunctions.seed})` : ""}; a shorter bar is better`)),
+      h("span", { class: "vc-chart__subtitle" }, `Points lost on ${map.name}${malfunctions.on ? `, the runs with malfunctions (seed ${malfunctions.seed})` : ""}; a shorter bar is better`)),
     list);
 }
 

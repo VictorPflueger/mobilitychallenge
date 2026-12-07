@@ -128,6 +128,25 @@ async function firstViewMode(browser, server) {
     console.log(`${got.length || errors.length ? "FAIL" : "PASS"}  ${map}, ${theme}: band, claim, four figures top right, Exhibit 1, decision bar, byline; no page scroll; the guide explains the figures and ends in a timed script`);
     await ctx.close();
   }
+  // A step's moved figures take Vici's highlighter, also when Next glides there; a value a decision
+  // struck through goes once the figure moves on.
+  {
+    const { ctx, page } = await open(browser, `${server.base}?map=koeln`);
+    await page.click("#btn-next");
+    await page.waitForFunction(() => !window.dispatchLab.state.gliding, null, { timeout: 8000 });
+    const marked = await page.evaluate(() => [...document.querySelectorAll(".vc-figures .vc-stat")].filter((s) => s.querySelector(".vc-stat__value mark")).map((s) => s.dataset.vcKpi));
+    if (!marked.length) fail("Next to step 2: no key figure the step moved is marked");
+    else console.log(`PASS  Next to step 2 marks the figures it moved: ${marked.join(", ")}`);
+    await ctx.close();
+    const end = await open(browser, `${server.base}?map=koeln&malfunctions=on&story=6&run=optimized&step=99999`);
+    const struck = await end.page.evaluate(() => document.querySelectorAll("#kpi-score .vc-stat__was").length);
+    await end.page.evaluate(() => window.dispatchLab.seek(100));
+    await end.page.waitForTimeout(200);
+    const after = await end.page.evaluate(() => document.querySelectorAll("#kpi-score .vc-stat__was").length);
+    if (struck !== 1 || after !== 0) fail(`the score struck through by the decision: ${struck} at the decision, ${after} after moving to step 100 (1 and 0 expected)`);
+    else console.log("PASS  the score the decision struck through shows at its moment and goes when the map moves on");
+    await end.ctx.close();
+  }
   // Control: the same measure must fail where the page scrolls and a figure is gone.
   const { ctx, page } = await open(browser, `${server.base}?map=koeln`, { viewport: { width: 1280, height: 400 } });
   await page.evaluate(() => { document.getElementById("kpi-stops").hidden = true; });

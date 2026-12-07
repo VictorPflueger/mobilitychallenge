@@ -212,3 +212,15 @@
   .hatch-stripe { forced-color-adjust: none; fill: CanvasText; }
   .train-num, .station-label { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
 }
+
+/* A short screen (1,280 × 720 and the like, see css/style.css): the map's caption, tools and legend
+   tighten, so the drawing keeps its height between them and the whole map fits above the decision bar. */
+@media (min-width: 1280px) and (max-height: 820px) {
+  #map.dl-map { min-height: 290px; }
+  #map .map-caption { top: 8px; left: 8px; padding: 3px 12px; }
+  #map .map-caption strong { font-size: 0.98rem; }
+  #map .map-caption .cap-situation { margin-top: 1px; }
+  #map .map-tools { top: 8px; right: 8px; }
+  #map .map-svg { top: 58px; left: 8px; width: calc(100% - 16px); height: calc(100% - 58px - var(--legend-h, 44px) - 16px); }
+  #map .map-legend { bottom: 8px; left: 8px; padding: 4px 10px; }
+}

@@ -185,3 +185,29 @@
 @media (prefers-reduced-motion: reduce) {
   .dl-boot { transition: none; }
 }
+
+/* ---- a short screen: 1,280 × 720, the common projector ------------------------------------------ */
+/* Up to 820 px high the head gives the exhibit its room: the claim sits beside the key figures, a
+   size smaller, and its sub-line stays for screen readers only (the guide and the presenter's script
+   carry it); the decision bar and the body tighten, so the whole map, its legend and its source line
+   fit between the head and the decision bar. Between 1,000 and 1,279 px the figures go two by two,
+   without their notes. */
+@media (min-width: 1000px) and (max-height: 820px) {
+  .dl-head.dl-head, .dl-head.dl-head:has(.dl-away:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "claim figures" "away figures"; column-gap: var(--vc-space-8); row-gap: var(--vc-space-1); padding-block: var(--vc-space-3); align-items: start; }
+  .dl-head #claim-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dl-head #claim.vc-claim { font-size: 1.6rem; max-width: none; }
+  .dl-head .dl-figures { align-self: start; }
+  .vc-turn.dl-turn { padding-block: var(--vc-space-2); }
+  .vc-screen__body.dl-body { padding-block: var(--vc-space-2); }
+}
+@media (min-width: 1000px) and (max-width: 1279.98px) and (max-height: 820px) {
+  .dl-head .dl-figures.dl-figures { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); row-gap: var(--vc-space-2); }
+  .dl-head .dl-figures .vc-stat__note { display: none; }
+}
+
+/* ---- a phone or a narrow window: the decision bar stays in reach --------------------------------- */
+/* Below 1,000 px Vici's screen is one long page; the decision bar keeps to the bottom of the window,
+   so Next is always one tap away, however far down the story the reader is. */
+@media (max-width: 999.98px) {
+  .vc-turn.dl-turn { position: sticky; bottom: 0; z-index: 25; padding-block: var(--vc-space-2); box-shadow: 0 -1px 0 var(--vc-border); }
+}

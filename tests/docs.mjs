@@ -59,13 +59,13 @@ const present = html.match(/data-vc-chapter="present"[\s\S]*?<\/section>/)?.[0] 
 const says = [...present.matchAll(/class="vc-guide__say">([\s\S]*?)<\/span>\s*<span class="vc-guide__time"/g)]
   .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/[“”]/g, "").replace(/\s+/g, " ").trim());
 need(says.length === 6, `the guide's presenter's script has ${says.length} lines, not six`);
+const lacking = (script) => says.flatMap((s) => s.split(/(?<=\.) (?=[A-Z])/).filter((x) => !/^Point at /.test(x)).filter((x) => !script.includes(x)));
 const script = doc["DEMO_SCRIPT.md"].replace(/\s+/g, " ");
-for (const s of says) {
-  const sentences = s.split(/(?<=\.) (?=[A-Z])/).filter((x) => !/^Point at /.test(x));
-  for (const sentence of sentences) need(script.includes(sentence), `DEMO_SCRIPT.md lacks the guide's line "${sentence}"`);
-}
-// Control: a changed figure must be caught.
-need(!script.includes("37 trains must serve 108 stops"), "control: a changed figure would go unnoticed");
+for (const sentence of lacking(script)) need(false, `DEMO_SCRIPT.md lacks the guide's line "${sentence}"`);
+// Control: the same comparison on the script with one figure of the guide's first line changed.
+const figure = says[0]?.match(/\d[\d,.]*/)?.[0];
+const changed = figure ? script.replace(figure, `${figure}1`) : script;
+need(figure && lacking(changed).length > 0, "control: a changed figure in DEMO_SCRIPT.md went unnoticed");
 
 if (fails.length) { console.error(fails.map((f) => `✗ ${f}`).join("\n")); process.exit(1); }
 console.log(`${DOCS.join(", ")}: version ${VERSION}, Vici 2.0 at ${PIN.slice(0, 7)}, nothing the rebuild removed; DEMO_SCRIPT.md says the guide's ${says.length} lines.`);

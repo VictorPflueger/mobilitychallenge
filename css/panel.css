@@ -120,7 +120,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 
 .train-detail.vc-card { padding: 12px 14px; gap: 10px; border-color: var(--vc-border); }
 .train-detail-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.train-detail-head h3 { margin: 0; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
+.train-detail-head h2 { margin: 0; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
 .train-detail-head p { margin: 2px 0 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 .timetable { font-size: var(--vc-font-size-sm); }
 .timetable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -153,8 +153,8 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 
 /* ---- method ----------------------------------------------------------------------------------------- */
 .method { max-width: var(--vc-container-prose); }
-.method h3 { margin: 18px 0 6px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
-.method h3:first-child { margin-top: 0; }
+.method h2 { margin: 18px 0 6px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
+.method h2:first-child { margin-top: 0; }
 .method p { margin: 0 0 8px; }
 .method .muted { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 .method-check { display: flex; gap: 8px; align-items: flex-start; color: var(--vc-info-text); font-size: var(--vc-font-size-sm); }
@@ -178,13 +178,15 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 }
 
 /* ---- Story: what the run's dispatcher does, its moments, why it scores what it scores ---------- */
-.story { display: grid; gap: 20px; }
-.story h3 { margin: 0 0 8px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); }
+.story { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.story h2 { margin: 0 0 8px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); }
 .story-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.story-head h3 { margin: 0; }
+.story-head h2 { margin: 0; }
 .story-intro > p { margin: 8px 0 12px; color: var(--vc-text); line-height: 1.5; max-width: var(--vc-container-prose); }
 .story-facts-label { margin: 0 0 6px; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-semibold); }
-.story-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.story-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Four in a row where the story panel is wide enough for the longest score. */
+@media (min-width: 1400px) { .story-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .story-facts > li { margin: 0; padding: 8px 10px; border: 1px solid var(--vc-border-subtle); background: var(--vc-bg-subtle); min-width: 0; }
 .story-facts > li::before { display: none; }
 .story-facts strong { display: block; font-family: var(--vc-font-display); font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--vc-text); white-space: nowrap; }

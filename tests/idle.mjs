@@ -26,7 +26,7 @@ const browser = await launchBrowser();
 function snapshot() {
   const dl = window.dispatchLab;
   const s = dl.state;
-  const trains = [...document.querySelectorAll("#map .train")].map((g) => `${g.dataset.id ?? ""}@${g.getAttribute("transform") ?? ""}|${g.getAttribute("class")}`).join(";");
+  const trains = [...document.querySelectorAll("#map .train")].map((g) => `${g.dataset.train ?? ""}@${g.getAttribute("transform") ?? ""}|${g.getAttribute("class")}`).join(";");
   const current = document.querySelector(".dl-stepper [aria-current]");
   return {
     story: s.story, run: s.run, t: s.t, selected: s.selected ?? null, gliding: !!s.gliding,

@@ -38,7 +38,7 @@ export function kpiValues(run, t, scenario, leaderboard) {
   });
   return {
     score: { value: score(f.total[t]), unit: "", note: last ? `final, after ${count(run.steps)} steps` : `at step ${count(t)}; final ${score(run.score)}`, tone: "" },
-    best: { value: signed(diff), unit: "", note: `final ${score(run.score)} against ${count(leaderboard)}`, tone: diff > 0 ? "success" : "danger" },
+    best: { value: signed(diff), unit: "", note: `final ${score(run.score)} against ${count(leaderboard)}`, tone: diff >= 0 ? "success" : "danger" },
     trains: { value: count(arrived), unit: `of ${count(n)}`, note: arrived ? `${count(onTime)} of them on time` : last ? "none reached its destination" : "none yet", tone: last ? (arrived === n ? "success" : "danger") : "" },
     stops: { value: count(served), unit: `of ${count(total)}`, note: passed ? `${count(passed)} passed without stopping` : last && served < total ? `${count(total - served)} not served` : "with a real stop", tone: last ? (served === total ? "success" : "danger") : "" }
   };
@@ -48,14 +48,19 @@ export function kpiValues(run, t, scenario, leaderboard) {
 export function createKpis({ map, scenario }) {
   const ids = ["score", "best", "trains", "stops"];
   const shown = Object.fromEntries(ids.map((id) => [id, null]));
+  // What the tiles showed when the step on screen opened: Next may glide the map to the step's moment,
+  // and the tiles follow quietly, so a figure the step moved is told by comparing with these.
+  let before = { ...shown };
 
   function write(id, v, { mark }) {
     const tile = $(`kpi-${id}`);
     const valueEl = $(`kpi-${id}-value`);
     const note = $(`kpi-${id}-sub`);
     const key = `${v.value}|${v.unit}`;
-    const moved = shown[id] !== null && shown[id] !== key;
-    if (shown[id] !== key) {
+    const moved = mark ? before[id] !== null && before[id] !== key : shown[id] !== null && shown[id] !== key;
+    // A value struck through by a decision belongs to the moment it was set at; any other value drops it.
+    if (shown[id] !== key) valueEl.querySelector(".vc-stat__was")?.remove();
+    if (shown[id] !== key || (mark && moved)) {
       // the number, and its unit in Vici's vc-stat__unit after it
       let unit = valueEl.querySelector(".vc-stat__unit");
       if (v.unit && !unit) { unit = document.createElement("span"); unit.className = "vc-stat__unit"; valueEl.append(unit); }
@@ -63,7 +68,7 @@ export function createKpis({ map, scenario }) {
       if (unit) unit.textContent = v.unit;
       if (mark && moved && window.Vici?.figure) window.Vici.figure(tile, v.value);
       else {
-        for (const c of [...valueEl.childNodes]) if (c !== unit && !c.classList?.contains("vc-stat__was")) c.remove();
+        for (const c of [...valueEl.childNodes]) if (c !== unit) c.remove();
         valueEl.insertBefore(document.createTextNode(v.value), unit);
         tile.removeAttribute("data-vc-changed");
       }
@@ -80,7 +85,11 @@ export function createKpis({ map, scenario }) {
   function update(run, t, { mark = false } = {}) {
     const values = kpiValues(run, t, scenario, map.leaderboard);
     for (const id of ids) write(id, values[id], { mark });
+    if (mark) before = { ...shown };
   }
+
+  /** A step of the story opens: the figures on screen now are what its moved figures are told against. */
+  function begin() { before = { ...shown }; }
 
   /** Strikes a figure's earlier value through in front of the new one (s.vc-stat__was), as a decision moved it. */
   function was(id, text) {
@@ -91,5 +100,5 @@ export function createKpis({ map, scenario }) {
     s.textContent = text;
   }
 
-  return { update, was };
+  return { update, was, begin };
 }

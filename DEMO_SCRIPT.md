@@ -11,9 +11,9 @@ Version 2.0.0. Seven minutes in six steps, on Köln, the map the page opens on. 
 | 3. Its score | "The baseline loses 270,672.8 points, 7.2 times the 37,374 the best entry loses." | Score, top right, and the Score tab | 1 min |
 | 4. The planner | "The planner gets all 36 trains to their destination by step 886, without a collision." | Trains arrived, top right | 2 min |
 | 5. Against the best | "The planner scores −27,655.3, 9,718.8 points better than the best entry's −37,374. No dispatcher can score better than −25,010.5." | Against the best, top right | 1 min |
-| 6. Your turn | "Switch the breakdowns on: every key figure is worked out again with trains breaking down at random." | The decision bar: Switch breakdowns on, or Leave them off | 1 min |
+| 6. Your turn | "Switch malfunctions on: every key figure is worked out again with trains breaking down at random." | The decision bar: Switch malfunctions on, or Leave them off | 1 min |
 
-**After step 6.** With the breakdowns on, the key figures show the runs with the challenge's malfunctions (seed 1), the values without them struck through in front: the planner still gets every train home, for −34,999.0. Back, in the decision bar, returns one step at a time.
+**After step 6.** With malfunctions on, the key figures show the runs with the challenge's malfunctions (seed 1), the values without them struck through in front: the planner still gets every train home, for −34,999.0. Back, in the decision bar, returns one step at a time.
 
 **Questions that come up.**
 - *Is the planner running live?* No: it plans in Python before the first step (about seven and a half minutes on Köln); the browser replays its actions through the challenge's rules and scores them itself, to the same score as the Python runner.

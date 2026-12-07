@@ -199,8 +199,8 @@ export function guideSections(F, steps) {
         item(`${s2.number}. ${s2.label}.`, [say("step.jam", plain(s2))], 1),
         item(`${s3.number}. ${s3.label}.`, [say("step.baseline-score", plain(s3)), " Point at Score."], 1),
         item(`${s4.number}. ${s4.label}.`, [say("step.planner", plain(s4)), " Point at Trains arrived."], 2),
-        item(`${s5.number}. ${s5.label}.`, [say("step.best", plain(s5)), ` No dispatcher can score better than −${points(F.floor.total).replace(/\.0$/, ".0")}.`], 1),
-        item(`${s6.number}. ${s6.label}.`, [M ? "Switch the breakdowns off: the key figures go back to the runs without them." : "Switch the breakdowns on: every key figure is worked out again with trains breaking down at random."], 1)));
+        item(`${s5.number}. ${s5.label}.`, [say("step.best", plain(s5)), ` No dispatcher can score better than −${points(F.floor.total)}.`], 1),
+        item(`${s6.number}. ${s6.label}.`, [M ? "Switch malfunctions off: the key figures go back to the runs without them." : "Switch malfunctions on: every key figure is worked out again with trains breaking down at random."], 1)));
   }
   return out;
 }

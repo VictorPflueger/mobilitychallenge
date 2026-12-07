@@ -69,11 +69,11 @@ Run from the repository's root on the gh-pages branch, with ViciDesign checked o
 - [ ] G13: screenshots at 1920 × 1080, 1280 × 720 and 375 px wide, light and dark, of every story step of both maps, are on the pull request
   EVIDENCE: pending
 
-- [ ] G14: the review skills ran (impeccable audit and critique, unslop, accessibility review against WCAG 2.2 AA, UX heuristics, refactoring UI, design audit, the cold look, code review) and their findings are fixed or answered in the pull request
-  EVIDENCE: pending
+- [x] G14: the review skills ran (impeccable audit and critique, unslop, accessibility review against WCAG 2.2 AA, UX heuristics, refactoring UI, design audit, the cold look, code review) and their findings are fixed or answered in the pull request
+  EVIDENCE: 2026-12-07. code-review (9 findings: the figures' highlighter after a glide, the struck-through score, PageUp/PageDown in the panel, the map switch keeping the run, the docs control, a tie's tone, the idle snapshot's train key, a stale comment, dead code; all fixed). design:accessibility-review with axe-core 4.10 in six states (heading order in the story panel, the guide's scroll region without keyboard access; both fixed, axe clean). impeccable, unslop, ux-heuristics, refactoring-ui and steve-jobs-design-review in one pass (genjutsu has no design-audit skill; noted): fixed the whole map not fitting 1280 × 720, the story panel clipping at 1,024 px, Next out of reach on phones, two words for one switch; answered in the pull request: -ize spelling (Oxford British, as Vici's check passes it), SIMULATION (the brief asks for it), every moved figure marked (Vici's rule), the grid on by default (the design's choice).
 
-- [ ] G15: the partner review's verdict is "ready" with nothing on its fix list
-  EVIDENCE: pending
+- [x] G15: the partner review's verdict is "ready" with nothing on its fix list
+  EVIDENCE: 2026-12-07, cold at 1280 × 720 over the twelve steps (history/screenshots/steps-1280x720-*.jpg). First pass not ready: the map cut off below the fold, a file name (kk_36agents) on the Score tab. Both fixed; second pass ready. The pull request carries the verdict and its lists.
 
 - [ ] G16: every CI check on the pull request is green
   EVIDENCE: pending
