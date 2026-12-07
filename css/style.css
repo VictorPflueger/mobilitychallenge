@@ -1,316 +1,163 @@
-/* Dispatch Lab — the app's own tokens, page layout, header, control bar, footer and boot screen.
- *
- * The shell is Rebate Hunter's (VictorPflueger/PROC-Rebate-Hunter), on Vici v1.0.0
- * (vici/dist/vici.min.css, loaded first). Vici sits in cascade layers, so these unlayered rules
- * refine it without !important; they style the app's own classes only and use Vici's semantic
- * tokens, which switch with the theme. The rules of meaning (DESIGN.md §3):
- *   1. Merlot (--vc-accent and its tokens) is the person at the controls: the one solid button
- *      (Play), the focus ring. It never encodes a state.
+/* Dispatch Lab: the page's own tokens and the screen's frame, on Vici 2.0 (vici/dist/vici.min.css,
+ * loaded first). The frame is Vici's vc-screen: the band with the story's steps, the head with the claim
+ * and the key figures, the body with the two panels (the network as Exhibit 1, the story beside it),
+ * the decision bar and the byline in the foot. Vici sits in cascade layers, so these unlayered rules
+ * refine it without !important; they style the page's own classes (dl-) and use Vici's semantic tokens,
+ * which switch with the theme. The rules of meaning (DESIGN.md §3):
+ *   1. Ink and the rose highlighter are Vici's: the claim's figure and a key figure a step moved.
  *   2. Danger, warning and success are the trains' outcomes: blocked and lost (danger), behind the
  *      timetable (warning), on time and served (success). Every state also differs in form.
- *   3. Fjord, the info tone, is checking: the score's match with the Python runner.
- *   4. Each run keeps one series colour from Vici's chart palette: the baseline the baselines'
- *      grey, the optimized run teal.
- *   5. Ink carries everything else. The tape (--vc-text and --vc-surface stripes, always with the
- *      word SIMULATION) says that these trains are simulated, not real operations.
+ *   3. Info is checking: the score's match with the Python runner.
+ *   4. Each run keeps one series colour: the baseline the rest's grey, the optimized run the point's.
+ *   5. Square corners, hairline rules, no shadow but on what floats (Vici 2.0's form).
  */
 
 :root {
-  /* Type sizes Vici has no step for (Vici's sm and md are used directly). */
-  --fs-xs: 0.8125rem;
-  --fs-lg: 1.1875rem;
-  --fs-xl: 1.5rem;
-  --fs-kpi: 2.125rem;
   /* The smallest target for what the room clicks: 44 px. */
   --hit: 44px;
-  /* The two runs' series colours (Vici's categorical chart palette). */
-  --run-baseline: var(--vc-data-8);
-  --run-optimized: var(--vc-data-2);
-  /* The lines of the grid under the map: ink at 7 % on the canvas, an equally faint step in both
-     themes (about 0.05 in OKLab lightness). Vici's border-subtle, the honeycomb's line, would step
-     nearly five times as far on the dark canvas as on the light one. */
+  /* The two runs' series colours: the baseline grey, the planner the exhibit's point. */
+  --run-baseline: var(--vc-data-rest);
+  --run-optimized: var(--vc-data-point);
+  /* The lines of the grid under the map: ink at 7 % on the canvas, an equally faint step in both themes
+     (about 0.05 in OKLab lightness). */
   --grid-line: color-mix(in oklab, var(--vc-text) 7%, var(--vc-bg-sunken));
 }
 
-/* Fluid root size for projectors: 15 px at 1280 px wide, about 17 px at 1920 px, at most 18 px at
-   the usual 16 px default, and it follows the reader's own text-size setting. */
-html { font-size: clamp(93.75%, 0.48vw + 50%, 112.5%); }
+:is(.dl-panel-body, .events-list, .vc-screen__body) { scrollbar-width: thin; scrollbar-color: var(--vc-border) transparent; }
 
-/* The page: header, control bar, workspace and footer fill the window; only panels scroll. */
-.app-shell {
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+/* ---- the band ------------------------------------------------------------------------------- */
+.dl-band .vc-header__inner { column-gap: var(--vc-space-4); padding-inline: var(--vc-space-4); }
+.dl-band .vc-header__brand { white-space: nowrap; }
+.dl-band .vc-header__actions { display: flex; align-items: center; gap: var(--vc-space-3); }
+.dl-stepper { flex: 1 1 auto; min-width: 0; }
+/* Each step's number always shows; on a narrower band only the current step keeps its name in view,
+   the others keep theirs for screen readers and in the button's tooltip-free name. */
+@media (max-width: 1599.98px) {
+  .dl-stepper .vc-step:not(.vc-step--current) .vc-step__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+.dl-map-switch label span { white-space: nowrap; }
+
+/* ---- the head: claim and key figures -------------------------------------------------------- */
+/* The claim takes the whole width of the head; the line under it and the key figures share the row below,
+   so four figures leave the claim room to read in two lines. */
+.dl-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "claim claim" "sub figures"; row-gap: 0; }
+.dl-head > div:first-child { display: contents; }
+.dl-head .vc-claim { grid-area: claim; max-width: 52ch; }
+.dl-head #claim-sub { grid-area: sub; align-self: end; }
+.dl-head .dl-away { grid-area: away; }
+.dl-head .dl-figures { grid-area: figures; align-self: end; }
+.dl-head:has(.dl-away:not([hidden])) { grid-template-areas: "claim claim" "sub figures" "away figures"; }
+@media (max-width: 999.98px) {
+  .dl-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "claim" "sub" "away" "figures"; row-gap: var(--vc-space-4); }
+  .dl-head:has(.dl-away:not([hidden])) { grid-template-areas: "claim" "sub" "away" "figures"; }
+}
+.dl-figures .vc-stat { min-width: 9.5rem; }
+.dl-figures .vc-stat__value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-figures .vc-stat[data-tone="danger"] .vc-stat__value { color: var(--vc-danger-text); }
+.dl-figures .vc-stat[data-tone="success"] .vc-stat__value { color: var(--vc-success-text); }
+/* Where the map shows another moment than the step's: one line, with the way back. */
+.dl-away { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-2); margin: var(--vc-space-2) 0 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+.dl-away[hidden] { display: none; }
+
+/* ---- the body: the network beside the story ------------------------------------------------- */
+.dl-body { padding-block: var(--vc-space-3); }
+.dl-stage, .dl-story { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.dl-relation { margin: 0 0 var(--vc-space-2); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+.dl-relation[hidden] { display: none; }
+.dl-exhibit { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; }
+.dl-exhibit > figcaption { font-variant-numeric: tabular-nums; }
+.dl-map { position: relative; flex: 1 1 auto; min-height: 340px; }
+.dl-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; border: var(--vc-stroke-thin) solid var(--vc-border-subtle); }
+.dl-panel:focus { outline: none; }
+
+/* On a desk the screen is as high as the window: the two panels share the body side by side and fill
+   it, and only the panel's sections scroll (the map never does). Narrower than 1000 px or lower than
+   600 px Vici lets the screen flow as a page, and the panels stand one above the other. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .dl-body.vc-screen__body {
+    grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+    align-items: stretch;
+    overflow: hidden;
+    gap: var(--vc-space-6);
+  }
+}
+@media (max-width: 999.98px), (max-height: 599.98px) {
+  .dl-map { height: max(62vh, 340px); flex: none; }
+  .dl-panel { min-height: 70vh; }
+}
+
+/* ---- the bar under the map: run, malfunctions, steps, timeline ------------------------------ */
+.dl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-2) var(--vc-space-3); padding: 0 0 var(--vc-space-2); }
+.dl-control-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-2) var(--vc-space-3); }
+.dl-run-switch label > span { display: inline-flex; align-items: center; gap: var(--vc-space-2); white-space: nowrap; }
+.dl-run-swatch { display: inline-block; flex: none; width: 0.75rem; height: 0.75rem; background: var(--run-color, var(--vc-text)); }
+.dl-run-switch [data-run="baseline"] { --run-color: var(--run-baseline); }
+.dl-run-switch [data-run="optimized"] { --run-color: var(--run-optimized); }
+.dl-malf .vc-switch { white-space: nowrap; min-height: var(--hit); }
+.dl-steppers { display: flex; align-items: center; }
+.dl-steppers .vc-icon-button { min-width: 2.25rem; min-height: 2.25rem; }
+.dl-timeline-wrap { display: flex; align-items: center; gap: var(--vc-space-3); flex: 1 1 10rem; min-width: 0; }
+/* On a laptop the bar keeps one row: the trains on the map drop out of the step line (the map shows them). */
+@container mappanel (max-width: 820px) { .dl-on-map { display: none; } }
+.dl-step-label { flex: none; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-step-label strong { color: var(--vc-text); }
+.dl-timeline { flex: 1 1 auto; min-width: 5rem; min-height: var(--hit); }
+
+/* ---- the decision bar ----------------------------------------------------------------------- */
+.dl-turn .vc-turn__text { flex: 1 1 auto; min-width: 0; }
+.dl-turn #btn-secondary[hidden] { display: none; }
+
+/* ---- the foot ------------------------------------------------------------------------------- */
+.dl-foot .vc-byline__icon { min-width: var(--hit); min-height: var(--hit); display: inline-flex; align-items: center; justify-content: center; }
+.dl-foot-note { min-width: 0; }
+@media (max-width: 1279.98px) { .dl-foot-note { display: none; } }
+
+/* ---- banners -------------------------------------------------------------------------------- */
+.dl-banners { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 3000; display: grid; gap: var(--vc-space-2); width: min(640px, calc(100% - 32px)); pointer-events: none; }
+.dl-banner.vc-alert { pointer-events: auto; box-shadow: var(--vc-shadow-lg); }
+
+/* ---- the loading screen --------------------------------------------------------------------- */
+.dl-boot {
+  position: fixed; inset: 0; z-index: 5000;
+  display: grid; place-items: center; padding: var(--vc-space-6);
   background: var(--vc-bg);
+  transition: opacity 0.3s ease;
 }
-:is(.app-shell, .panel-body, .kpis, .events-list) { scrollbar-width: thin; scrollbar-color: var(--vc-border) transparent; }
+.dl-boot[data-state="done"] { opacity: 0; pointer-events: none; }
+.dl-boot-card { width: min(640px, 100%); }
+.dl-boot-brand { display: flex; align-items: center; gap: var(--vc-space-4); margin: 0 0 var(--vc-space-5); font-family: var(--vc-font-display); font-size: var(--vc-font-size-2xl, 2rem); color: var(--vc-text); }
+.dl-boot-status { display: flex; align-items: center; gap: var(--vc-space-3); margin: 0 0 var(--vc-space-3); }
+.dl-boot[data-state="failed"] .dl-boot-status .vc-spinner { display: none; }
+.dl-boot-steps { list-style: none; margin: 0 0 var(--vc-space-3); padding: 0; display: grid; gap: var(--vc-space-1); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+.dl-boot-steps li { display: flex; align-items: center; gap: var(--vc-space-2); }
+.dl-boot-steps li::before { display: none; }
+.dl-boot-steps .vc-icon { color: var(--vc-success-solid); }
+.dl-boot-detail { margin: 0 0 var(--vc-space-3); }
+/* The help shows only when the page is stuck: after a few seconds, or at once when it failed. */
+.dl-boot-help { color: var(--vc-text-muted); opacity: 0; visibility: hidden; animation: dl-boot-help 0s linear 4s forwards; }
+.dl-boot-help p { margin: 0 0 var(--vc-space-2); max-width: 65ch; }
+.dl-boot[data-state="failed"] .dl-boot-help { animation: none; opacity: 1; visibility: visible; }
+@keyframes dl-boot-help { to { opacity: 1; visibility: visible; } }
 
-/* ------------------------------------------------------------------------------------------ */
-/* Header: brand, mode badge, "How it works", theme, KPI strip                                 */
-/* ------------------------------------------------------------------------------------------ */
-
-.app-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
-  padding: 8px 16px 8px 18px;
-  background: var(--vc-surface);
-  border-bottom: 1px solid var(--vc-border-subtle);
-  min-height: 84px;
+/* ---- narrow screens ------------------------------------------------------------------------- */
+@media (max-width: 999.98px) {
+  .dl-band .vc-header__inner { flex-wrap: wrap; row-gap: var(--vc-space-2); padding-block: var(--vc-space-2); }
+  .dl-stepper { order: 10; flex-basis: 100%; }
 }
-
-/* The page icon: Vici's flag in a lilac hexagon cell (the colour of a prototype on Victor's site). */
-.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
-.brand-name {
-  font-family: var(--vc-font-display);
-  font-weight: var(--vc-weight-display);
-  font-size: 1.6rem;
-  letter-spacing: var(--vc-tracking-heading);
-  color: var(--vc-text);
-  white-space: nowrap;
-}
-.brand-sub { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.header-badges { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
-
-/* The mode badge: SIMULATION on the neutral tape. */
-.vc-tag.mode-badge {
-  --_h: 36px;
-  gap: 8px;
-  font-family: var(--vc-font-text);
-  font-weight: var(--vc-weight-bold);
-  font-size: 1.05rem;
-  letter-spacing: var(--vc-tracking-caps);
-}
-.mode-badge[data-mode="simulation"] {
-  --_fg: var(--vc-text);
-  --_bg: repeating-linear-gradient(-45deg, var(--vc-text) 0 6px, var(--vc-surface) 6px 12px) left / 30px 100% no-repeat, var(--vc-bg-subtle);
-  padding-left: 38px;
-}
-
-/* "How it works" reopens the guide; on small laptops only its icon stays. */
-.about-btn { --_h: 40px; --_fs: var(--vc-font-size-sm); }
-.theme-toggle.vc-icon-button { --_h: 40px; }
-
-/* KPI strip: four of Vici's stat cards, compact. A tile that shows an outcome takes its tone. */
-.kpis { display: flex; align-items: stretch; gap: 8px; }
-.kpi.vc-stat {
-  justify-content: center;
-  gap: 0;
-  padding: 6px 16px 7px;
-  min-width: 150px;
-  max-width: 250px;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
-}
-.kpi-label { white-space: nowrap; }
-.kpi-value.vc-stat__value { font-size: var(--fs-kpi); line-height: 1.05; white-space: nowrap; }
-.kpi-sub.vc-stat__note { color: var(--vc-text-muted); font-size: var(--fs-xs); line-height: 1.2; white-space: nowrap; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; }
-.kpi[data-tone="affected"] { background: var(--vc-danger-bg); border-color: var(--vc-danger-border); }
-.kpi[data-tone="affected"] .kpi-value { color: var(--vc-danger-text); }
-.kpi[data-tone="at-risk"] { background: var(--vc-warning-bg); border-color: var(--vc-warning-border); }
-.kpi[data-tone="at-risk"] .kpi-value { color: var(--vc-warning-text); }
-.kpi[data-tone="resolved"] { background: var(--vc-success-bg); border-color: var(--vc-success-border); }
-.kpi[data-tone="resolved"] .kpi-value { color: var(--vc-success-text); }
-.kpi[data-tone="muted"] .kpi-value { color: var(--vc-text-subtle); }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Control bar                                                                                */
-/* ------------------------------------------------------------------------------------------ */
-
-.controls {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 20px;
-  background: var(--vc-bg);
-  border-bottom: 1px solid var(--vc-border-subtle);
-}
-.control-group { display: flex; align-items: center; gap: 8px; }
-.control-label { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); white-space: nowrap; }
-
-/* The Malfunctions switch beside the runs: one toggle, pressed while trains break down (the
-   challenge's malfunctions); its zap takes the danger tone of a broken-down train while it is on. */
-.malf-switch button { gap: 6px; padding: 0 12px; }
-.malf-switch button[aria-pressed="true"] .vc-icon { color: var(--vc-danger-solid); }
-/* The timeline: the step on screen and Vici's slider (a hexagon thumb), taking the bar's free room. */
-.timeline { display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 200px; }
-/* Wide enough for "Step 1,248 of 1,248" (9.65 em), so the label never runs under the slider and
-   does not change width as the step changes. */
-.timeline .step-label { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); min-width: 9.8em; }
-.timeline .step-label strong { color: var(--vc-text); font-weight: var(--vc-weight-semibold); }
-.timeline .vc-slider { flex: 1 1 auto; min-width: 120px; height: var(--hit); }
-
-/* The playback status: a Vici tag at today's size with a hexagon pip. */
-.vc-tag.status-pill {
-  --_h: var(--hit);
-  gap: 10px;
-  font-size: var(--vc-font-size-md);
-  font-weight: var(--vc-weight-semibold);
-}
-.status-pill .dot { width: 11.55px; height: 10px; flex: none; clip-path: var(--vc-hex); background: var(--vc-text-subtle); }
-.status-pill[data-tone="active"] .dot { background: var(--vc-text); animation: pipPulse 1.2s ease-in-out infinite; }
-.status-pill[data-tone="done"] .dot { background: var(--vc-success-solid); }
-@keyframes pipPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Workspace: the network (62 %) and the run's details (38 %)                                  */
-/* ------------------------------------------------------------------------------------------ */
-
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
-  min-height: 0;
-}
-.map-panel { position: relative; min-height: 0; overflow: hidden; border-right: 1px solid var(--vc-border-subtle); background: var(--vc-bg-sunken); container: mappanel / inline-size; }
-.side-panel { display: flex; flex-direction: column; min-height: 0; background: var(--vc-surface); }
-.side-panel:focus { outline: none; }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Footer: Vici's byline and how the numbers come about                                        */
-/* ------------------------------------------------------------------------------------------ */
-
-.app-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: 12px;
-  min-height: 52px;
-  padding: 0 16px;
-  background: var(--vc-bg);
-  border-top: 1px solid var(--vc-border-subtle);
-}
-.footer-note { display: inline-flex; align-items: center; gap: 8px; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); min-width: 0; }
-.footer-note .vc-icon { flex: none; color: var(--vc-info-solid); }
-.footer-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.footer-end { display: flex; justify-content: flex-end; min-width: 0; }
-.footer-end a { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); white-space: nowrap; }
-/* Vici's byline, quiet like the footer; its two profile links are 44 px targets. */
-.app-footer .vc-byline { flex-wrap: nowrap; white-space: nowrap; }
-.app-footer .vc-byline__icon { min-width: var(--hit); min-height: var(--hit); }
-
-/* Banners: Vici's alert in the tone of their level, floating under the header. */
-.banner-stack { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(920px, calc(100vw - 32px)); pointer-events: none; }
-.banner.vc-alert { pointer-events: auto; font-size: var(--vc-font-size-md); box-shadow: var(--vc-shadow-lg); }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Skip link and boot screen                                                                  */
-/* ------------------------------------------------------------------------------------------ */
-
-.skip-link.vc-skip-link { position: fixed; z-index: 4000; }
-
-/* Covers the page until js/main.js has simulated the runs. Without JavaScript modules (a page
-   opened from disk via file://) it stays and explains what to do. */
-.boot {
-  position: fixed; inset: 0; z-index: 3000;
-  display: grid; place-items: center;
-  padding: 24px;
-  background: var(--vc-surface);
-  transition: opacity 0.35s ease;
-}
-.boot[data-state="done"] { opacity: 0; pointer-events: none; }
-.boot-card { width: min(640px, 100%); }
-.boot-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
-.boot-brand .brand-name { font-size: 2.1rem; }
-.boot-status { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: var(--fs-lg); }
-.boot[data-state="failed"] .boot-status .vc-spinner { display: none; }
-.boot-steps { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; color: var(--vc-text-muted); font-variant-numeric: tabular-nums; }
-.boot-steps li { display: flex; align-items: center; gap: 10px; }
-.boot-steps li::before { display: none; }
-.boot-steps .vc-icon { color: var(--vc-success-solid); }
-.boot-detail { margin: 0 0 14px; }
-.boot-help { color: var(--vc-text-muted); opacity: 0; visibility: hidden; animation: bootReveal 0.3s ease 6s forwards; }
-.boot-help p { margin: 0 0 10px; max-width: var(--vc-container-prose); }
-.boot[data-state="failed"] .boot-help { animation: none; opacity: 1; visibility: visible; }
-@keyframes bootReveal { to { opacity: 1; visibility: visible; } }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Responsive                                                                                 */
-/* ------------------------------------------------------------------------------------------ */
-
-@media (max-width: 1700px) {
-  .kpi.vc-stat { min-width: 128px; max-width: 205px; padding: 6px 12px 7px; }
-  .brand-sub { display: none; }
-  .kpi-sub.vc-stat__note { contain: inline-size; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-overflow: clip; }
-  .kpi-value.vc-stat__value { font-size: 1.875rem; }
-}
-
-@media (max-width: 1600px) {
-  .controls { gap: 6px; padding: 10px 12px; }
-  .controls .vc-button { --_px: var(--vc-space-3); }
-  .control-label { display: none; }
-}
-
-@media (max-width: 1440px) {
-  .footer-note span .long { display: none; }
-}
-
-/* Below 1,400 px the run switch drops its scores (the KPI tiles and the Score tab keep them), so
-   the control bar stays one row on a 1,366 px laptop. */
-@media (max-width: 1400px) {
-  .run-switch .run-score { display: none; }
-}
-
-@media (max-width: 1300px) {
-  .about-btn { width: 40px; --_px: 0; }
-  .about-btn .btn-text { display: none; }
-  .header-badges { --words-tip: visible; }
-}
-
-@media (max-width: 1180px) {
-  .app-header { grid-template-columns: 1fr auto; }
-  .kpis { grid-column: 1 / -1; overflow-x: auto; padding-bottom: 2px; }
-  .app-footer { grid-template-columns: 1fr auto; }
-  .footer-note { display: none; }
-}
-
-@media (max-width: 860px) {
-  .app-shell { height: auto; min-height: 100dvh; overflow: visible; grid-template-rows: auto auto auto auto; grid-template-columns: minmax(0, 1fr); }
-  .workspace { grid-template-columns: minmax(0, 1fr); }
-  .map-panel { height: 62vh; min-height: 300px; border-right: 0; border-bottom: 1px solid var(--vc-border-subtle); }
-  .side-panel { min-height: 70vh; }
-  .kpis { flex-wrap: wrap; overflow-x: visible; }
-  .kpi.vc-stat { min-width: calc(50% - 4px); max-width: none; flex: 1 1 calc(50% - 4px); }
-  .kpi-value.vc-stat__value { font-size: 1.6rem; }
-  .app-footer { grid-template-columns: 1fr; justify-items: center; padding: 6px 12px; }
-  .footer-end { display: none; }
-  .header-badges { justify-content: flex-end; }
-}
-
 @media (max-width: 600px) {
-  .app-header { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
-  .header-badges { justify-content: flex-start; }
-  .brand-name { font-size: 1.35rem; }
-  .vc-tag.mode-badge { --_h: 32px; font-size: 0.85rem; }
-  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpi.vc-stat { min-width: 0; padding: 6px 10px 7px; }
-  .kpi-value.vc-stat__value { font-size: 1.4rem; }
-  .controls { padding: 8px 12px; }
-  .timeline { flex-basis: 100%; order: 10; }
-  .run-switch { width: 100%; }
-  .run-switch button { flex: 1 1 0; padding: 0 6px; }
-  /* The Malfunctions switch drops under the run switch, across the bar. */
-  .controls > .control-group:first-child { flex-wrap: wrap; width: 100%; }
-  .controls > .control-group:first-child > .vc-tooltip-anchor { flex: 1 1 100%; }
-  .malf-switch { width: 100%; }
-  .malf-switch button { flex: 1 1 0; }
-  /* The caption, its situation line, the views and the wrapped legend take more of a phone's map
-     panel: it is taller, so the drawing keeps a usable size. */
-  .map-panel { height: max(66vh, 430px); }
+  .dl-figures .vc-stat { min-width: 0; }
+  .dl-run-switch { width: 100%; }
+  .dl-timeline-wrap { flex-basis: 100%; }
+  .dl-turn { flex-wrap: wrap; }
 }
-
-@media (max-width: 380px) {
-  .run-switch .run-swatch { display: none; }
-  .run-switch button { font-size: var(--vc-font-size-sm); padding: 0 4px; }
-  .steppers { gap: 0; }
-}
-
-/* Forced colours: the playback pip keeps its hexagon. */
-@media (forced-colors: active) {
-  .status-pill .dot { forced-color-adjust: none; background-color: CanvasText; }
+/* A small phone: the guide's button keeps its icon, its words stay for screen readers. */
+@media (max-width: 419.98px) {
+  .dl-band .vc-header__actions { gap: var(--vc-space-1); }
+  .dl-about-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-pill[data-tone="active"] .dot { animation: none; }
-  .kpi.vc-stat { transition: none; }
+  .dl-boot { transition: none; }
 }

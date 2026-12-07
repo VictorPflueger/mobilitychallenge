@@ -1,28 +1,37 @@
 // Dispatch Lab: boots the page. Loads the map the address asks for (?map=frankfurt or ?map=koeln;
-// Köln by default) with its recorded plan, simulates its runs in the browser (the engine scores
-// them), checks the scores against the Python runner's, then builds the header, controls, map and
-// panel and plays the runs back. The map switch in the header loads the other map; the Malfunctions
-// switch loads the same map with the challenge's malfunctions on or off (?malfunctions=on), at the
-// same run and step.
+// Köln by default) with its recorded plan, simulates its runs in the browser (the engine scores them),
+// checks the scores against the Python runner's, then builds the screen: the story's steps in the band
+// (js/steps.js), the claim and the key figures, the network map with its run and step controls
+// (Exhibit 1), the story panel beside it and the decision bar.
+//
+// Nothing moves on by itself (Vici, components/guide.html#no-auto-advance). A step of the story opens
+// only on Next, Back, a click on the stepper, the arrow keys or a clicker. Opened by Next, the map
+// runs from where it stood to the step's moment within a few seconds and stops there; the step does
+// not change and nothing counts down. A click on a step, a link or reduced motion shows it at once.
+// The map switch in the band loads the other map; the Malfunctions switch, or the last step's
+// decision, loads the same map with the challenge's malfunctions on or off (?malfunctions=on).
 
 import { $, h } from "./dom.js";
 import { icon } from "./icons.js";
 import { count, score } from "./format.js";
-import { loadScenario } from "./engine/env.js";
+import { loadScenario, balancedPenalties } from "./engine/env.js";
 import { OrderedController } from "./controllers/ordered.js";
 import { ReplayController } from "./controllers/replay.js";
 import { simulate } from "./sim.js";
 import { describe } from "./network.js";
 import { RUNS, runById } from "./runs.js";
 import { MAPS, dataPath, malfunctionsFromSearch, mapFromSearch } from "./maps.js";
-import { balancedPenalties } from "./engine/env.js";
 import { scoreFloor } from "./floor.js";
+import { guideFacts } from "./guide-content.js";
+import { storySteps } from "./steps.js";
+import { claimHtml, marked } from "./guide-html.js";
 import { createKpis } from "./ui/kpis.js";
-import { createControls, SPEEDS } from "./ui/controls.js";
+import { createControls } from "./ui/controls.js";
 import { createMap } from "./ui/map.js";
 import { createPanel } from "./ui/panel.js";
-import { guideSeen, openGuide } from "./ui/guide.js";
+import { fillGuide } from "./ui/guide.js";
 import { runFacts, situation } from "./story.js";
+import { prefersReducedMotion } from "./dom.js";
 
 const bootStatus = $("#boot-status");
 const bootSteps = $("#boot-steps");
@@ -31,6 +40,10 @@ const boot = $("#boot");
 const say = (text) => { bootStatus.textContent = text; };
 const done = (text) => bootSteps.appendChild(h("li", {}, icon("check", 16), text));
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
+
+/** How long the map may take to run to a step's moment: at most four seconds, at least 60 steps a second. */
+const GLIDE_SECONDS = 4;
+const GLIDE_MIN_RATE = 60;
 
 async function fetchJson(path) {
   const res = await fetch(path);
@@ -105,47 +118,40 @@ async function start() {
 }
 
 function build(ctx) {
-  const { map, runList, scenario, network, runs } = ctx;
+  const { map, runList, scenario, network, runs, malfunctions } = ctx;
   const params = new URLSearchParams(location.search);
-  const state = {
-    run: runList.some((r) => r.id === params.get("run")) ? params.get("run") : "optimized",
-    t: 0,
-    speed: 4,
-    playing: false,
-    selected: null
-  };
-  const startStep = Number(params.get("step"));
+  const facts = new Map([...runs].map(([id, r]) => [id, runFacts(r, scenario)]));
+  const normal = malfunctions.on ? Object.fromEntries(Object.entries(ctx.reference.normal.runs).map(([k, v]) => [k, v.reward])) : null;
+  const steps = storySteps({ map, facts: Object.fromEntries(facts), runs, malfunctions, normal });
+  const F = guideFacts({ map, runList, scenario, network, runs, floor: ctx.floor, malfunctions, reference: ctx.reference });
 
-  // The header says which map is on screen, and the map switch loads the other one; the Malfunctions
-  // switch loads this one with malfunctions on or off.
-  const { malfunctions } = ctx;
-  $("#brand-sub").textContent = `T-Brain Mobility Challenge · ${map.name}, ${count(scenario.agents.length)} trains`;
-  buildMapSwitch($("#map-switch"), map, () => state.run, malfunctions.on);
+  const state = { run: "baseline", t: 0, story: 0, selected: null, gliding: false };
 
-  const kpis = createKpis($("#kpis"), ctx);
+  // ---- the band: the map, the steps --------------------------------------------------------------
+  document.title = `Dispatch Lab: ${map.name}${malfunctions.on ? ", with malfunctions" : ""}`;
+  buildMapSwitch(map, () => state, malfunctions.on);
+  const stepButtons = writeStepper(steps, (i) => openStep(i, { instant: true }));
+  $("#mode-badge").title = "";
+
+  // ---- the parts ---------------------------------------------------------------------------------
+  const kpis = createKpis({ map, scenario });
   const controls = createControls($("#controls"), runList, {
-    onRun: (id) => setRun(id),
-    onPlay: () => togglePlay(),
-    onStep: (d) => { pause(); seek(Math.round(state.t) + d); },
-    onSeek: (t) => { pause(); seek(t); },
-    onSpeed: (id) => { state.speed = id; controls.setSpeed(id); },
-    onMalfunctions: () => switchMalfunctions(map, malfunctions.on, state.run, Math.floor(state.t))
+    onRun: (id) => { stopGlide(); setRun(id); markAway(); },
+    onStep: (d) => { stopGlide(); seek(Math.round(state.t) + d); markAway(); },
+    onSeek: (t) => { stopGlide(); seek(t); markAway(); },
+    onMalfunctions: () => switchMalfunctions(map, malfunctions.on, state)
   }, malfunctions);
   const mapView = createMap($("#map"), { map, scenario, network, malfunctions: malfunctions.on, onSelect: (i) => select(state.selected === i ? null : i) });
   const panel = createPanel($("#panel"), {
     ...ctx,
     initialRun: state.run,
-    onRun: (id) => setRun(id),
+    onRun: (id) => { stopGlide(); setRun(id); markAway(); },
     onSelect: (i, opts) => select(i, opts),
-    onSeek: (t) => { pause(); seek(t); },
+    onSeek: (t) => { stopGlide(); seek(t); markAway(); },
     onTab: () => {}
   });
-
-  // The guide; a run's Watch button plays that run from its start, with its story beside it.
-  const watch = (id) => { setRun(id); panel.show("story"); seek(0); play(); };
-  const guide = () => openGuide({ map, runList, scenario, network, runs, floor: ctx.floor, malfunctions, reference: ctx.reference }, { onWatch: watch });
-  $("#btn-about").addEventListener("click", guide);
-  const facts = new Map([...runs].map(([id, r]) => [id, runFacts(r, scenario)]));
+  fillGuide({ F, steps, scenario, network, map }, { onShow: (id) => openStep(steps.findIndex((s) => s.id === id), { instant: true }) });
+  $("#exhibit-source").textContent = `Source: the challenge's ${map.name} map and rules${malfunctions.on ? `, breakdowns of seed ${malfunctions.seed}` : ""}; planner recorded in Python; ${[...ctx.verified.values()].every(Boolean) ? "scores match" : "a score differs from"} the Python runner.`;
 
   const run = () => runs.get(state.run);
   let lastUi = -1;
@@ -154,20 +160,19 @@ function build(ctx) {
   function updateUi(force = false) {
     const r = run();
     const t = Math.min(Math.floor(state.t), r.steps);
-    controls.setStep(t, r.steps);
     if (!force && t === lastUi) return;
     lastUi = t;
-    kpis.update(r, t, scenario);
+    kpis.update(r, t);
     let onMap = 0;
     for (let i = 0; i < r.frames.n; i += 1) if (r.frames.pos[t * r.frames.n + i] >= 0) onMap += 1;
-    mapView.setCaption(`Step ${count(t)} of ${count(r.steps)} · ${onMap} on the map · score ${score(r.frames.total[t])}`);
+    controls.setStep(t, r.steps, onMap);
     mapView.setSituation(situation(r, scenario, facts.get(state.run), t));
+    $("#exhibit-caption").textContent = `The trains on ${map.name}'s network at step ${count(t)} of ${count(r.steps)}: the ${runById(state.run).label.toLowerCase()} run${malfunctions.on ? ", with malfunctions" : ""}`;
     const now = performance.now();
-    if (force || !state.playing || now - lastPanel > 180) {
+    if (force || !state.gliding || now - lastPanel > 180) {
       lastPanel = now;
       panel.set({ t });
     }
-    controls.setPlaying(state.playing, t >= r.steps);
   }
 
   function setRun(id) {
@@ -191,7 +196,7 @@ function build(ctx) {
   }
 
   // A train picked on the map, in the trains table or in the events opens its timetable (the Trains
-  // tab); one picked by a story moment is only ringed on the map, so the story stays in view.
+  // tab); one picked by a story moment or a step is only ringed on the map, so the story stays in view.
   function select(i, { keepTab = false } = {}) {
     state.selected = i;
     mapView.select(i);
@@ -199,45 +204,142 @@ function build(ctx) {
     if (i !== null && !keepTab && panel.active() !== "trains") panel.show("trains");
   }
 
-  // ---- playback ------------------------------------------------------------------------------------
+  // ---- the map runs to a step's moment, then stops ------------------------------------------------
   let raf = 0;
-  let last = 0;
-  function frame(now) {
-    if (!state.playing) return;
-    // A frame's time stamp can lie before the click that started playback (the browser stamps the
-    // frame before it handles the click), so time never runs backwards here.
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-    last = Math.max(last, now);
-    const r = run();
-    const sps = SPEEDS.find((s) => s.id === state.speed).stepsPerSecond;
-    state.t = Math.max(0, Math.min(r.steps, state.t + dt * sps));
-    mapView.render(state.t);
-    updateUi();
-    if (state.t >= r.steps) { pause(); updateUi(true); remember(); return; }
+  let glideEnd = null;
+  function glideTo(target, then) {
+    const from = state.t;
+    const rate = Math.max(GLIDE_MIN_RATE, (target - from) / GLIDE_SECONDS);
+    let last = performance.now();
+    state.gliding = true;
+    glideEnd = then;
+    const frame = (now) => {
+      if (!state.gliding) return;
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+      last = Math.max(last, now);
+      state.t = Math.min(target, state.t + dt * rate);
+      mapView.render(state.t);
+      updateUi();
+      if (state.t >= target) { finishGlide(); return; }
+      raf = requestAnimationFrame(frame);
+    };
     raf = requestAnimationFrame(frame);
   }
-  function play() {
-    const r = run();
-    if (state.t >= r.steps) state.t = 0;
-    state.playing = true;
-    last = performance.now();
+  function finishGlide() {
+    state.gliding = false;
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(frame);
-    updateUi(true);
+    const then = glideEnd;
+    glideEnd = null;
+    then?.();
   }
-  function pause() {
-    if (!state.playing) return;
-    state.playing = false;
+  /** A click, a key or a drag by the person ends a glide where it stands. */
+  function stopGlide() {
+    if (!state.gliding) return;
+    state.gliding = false;
+    glideEnd = null;
     cancelAnimationFrame(raf);
     state.t = Math.floor(state.t);
     mapView.render(state.t, true);
     updateUi(true);
   }
-  function togglePlay() { if (state.playing) pause(); else play(); }
 
-  // The map, run and step on screen live in the address, so a moment can be shared as a link
-  // (?map=koeln&run=baseline&step=600). The map is always named, also on the default one; malfunctions
-  // only when they are on (?map=koeln&malfunctions=on&run=optimized&step=400).
+  // ---- the story's steps -------------------------------------------------------------------------
+  /**
+   * Opens step i: its claim, the decision bar, the run and the moment it shows, the panel's tab. By
+   * Next the map runs there from where it stands, within a few seconds, and stops; at once otherwise.
+   */
+  function openStep(i, { instant = false } = {}) {
+    if (i < 0 || i >= steps.length) return;
+    stopGlide();
+    const s = steps[i];
+    state.story = i;
+    stepButtons.forEach((b, j) => {
+      const li = b.parentElement;
+      li.classList.toggle("vc-step--current", j === i);
+      li.classList.toggle("vc-step--done", j < i);
+      if (j === i) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+    $("#claim").innerHTML = claimHtml(s);
+    $("#claim-sub").innerHTML = marked(s.sub); // escaped, its proper names marked
+    $("#relation").hidden = i !== 0;
+    writeTurn(s);
+    panel.show(s.tab);
+    select(s.train ?? null, { keepTab: true });
+    const arrive = () => {
+      state.t = s.t;
+      mapView.render(state.t, true);
+      updateUi(true);
+      kpis.update(run(), Math.floor(state.t), { mark: true });
+      markAway();
+      remember();
+    };
+    const sameRun = s.run === state.run;
+    if (!sameRun) { state.t = 0; setRun(s.run); }
+    const glide = !instant && !prefersReducedMotion() && s.t > state.t;
+    if (glide) glideTo(s.t, arrive);
+    else arrive();
+  }
+
+  function writeTurn(s) {
+    const last = s.index === steps.length - 1;
+    $("#turn-title").textContent = s.decision ? "Your turn" : "Next";
+    $("#turn-ask").textContent = s.turn;
+    $("#btn-back").disabled = s.index === 0;
+    const next = $("#btn-next");
+    const secondary = $("#btn-secondary");
+    if (s.decision) {
+      next.replaceChildren(s.decision.primary);
+      secondary.textContent = s.decision.secondary;
+      secondary.hidden = false;
+    } else {
+      next.replaceChildren(s.next, icon("forward", 18));
+      secondary.hidden = true;
+    }
+    next.dataset.last = String(last);
+    $("#turn").dataset.decision = String(Boolean(s.decision));
+  }
+
+  $("#btn-next").addEventListener("click", () => {
+    const s = steps[state.story];
+    if (s.decision) switchMalfunctions(map, malfunctions.on, state, { storyOnly: true });
+    else openStep(state.story + 1);
+  });
+  $("#btn-back").addEventListener("click", () => openStep(state.story - 1, { instant: true }));
+  $("#btn-secondary").addEventListener("click", () => {
+    // Leaving the breakdowns as they are changes no figure: the bar says so and stays.
+    $("#turn-ask").textContent = malfunctions.on
+      ? "The breakdowns stay on. The key figures above are the runs with them; switch them off at any time beside the runs."
+      : "The breakdowns stay off, as in the challenge's runner. Switch them on at any time beside the runs.";
+  });
+  $("#away-back").addEventListener("click", () => openStep(state.story, { instant: true }));
+
+  // The arrow keys and a presentation clicker (which sends them, or Page Up and Page Down) move
+  // between the steps, except where a key already does something: a field, the slider, the tabs, a
+  // radio group or an open dialog.
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const forward = e.key === "ArrowRight" || e.key === "PageDown";
+    const backward = e.key === "ArrowLeft" || e.key === "PageUp";
+    if (!forward && !backward) return;
+    const el = document.activeElement;
+    if (document.querySelector("dialog[open]")) return;
+    if (el && el.closest("input, select, textarea, [role=tab], [role=tablist], [role=radiogroup], [role=slider], .vc-segmented")) return;
+    e.preventDefault();
+    if (forward && !steps[state.story].decision) openStep(state.story + 1);
+    else if (backward) openStep(state.story - 1, { instant: true });
+  });
+
+  /** Says when the map shows something other than the step's moment, with the way back to it. */
+  function markAway() {
+    const s = steps[state.story];
+    const t = Math.floor(state.t);
+    const away = state.run !== s.run || t !== s.t;
+    $("#away").hidden = !away;
+    if (away) $("#away-text").textContent = `The map shows step ${count(t)} of the ${runById(state.run).label.toLowerCase()} run; this step's moment is step ${count(s.t)} of the ${runById(s.run).label.toLowerCase()} run.`;
+  }
+
+  // The map, run, step and story step on screen live in the address, so a moment can be shared as a
+  // link (?map=koeln&run=baseline&step=228&story=2). Malfunctions only when they are on.
   let rememberTimer = 0;
   function remember() {
     clearTimeout(rememberTimer);
@@ -246,58 +348,96 @@ function build(ctx) {
       if (malfunctions.on) p.set("malfunctions", "on");
       p.set("run", state.run);
       p.set("step", String(Math.floor(state.t)));
+      p.set("story", String(state.story + 1));
       for (const [key, value] of new URLSearchParams(location.search)) if (!p.has(key)) p.append(key, value);
       history.replaceState(null, "", `${location.pathname}?${p}`);
     }, 400);
   }
 
-  controls.setSpeed(state.speed);
-  setRun(state.run);
-  if (Number.isFinite(startStep) && startStep > 0) seek(startStep);
+  // ---- the first view ----------------------------------------------------------------------------
+  setRun(state.run); // every part learns the run on screen once, before the first step opens
+  // ?story=N opens that step; ?run= and ?step= without it show that moment, the story on its first step.
+  const storyParam = Number(params.get("story"));
+  const wantRun = runList.some((r) => r.id === params.get("run")) ? params.get("run") : null;
+  const wantStep = params.has("step") ? Number(params.get("step")) : NaN;
+  if (Number.isInteger(storyParam) && storyParam >= 1 && storyParam <= steps.length) {
+    openStep(storyParam - 1, { instant: true });
+    if (wantRun && wantRun !== state.run) setRun(wantRun);
+    if (Number.isFinite(wantStep) && Math.floor(wantStep) !== state.t) seek(wantStep);
+  } else {
+    openStep(0, { instant: true });
+    if (wantRun || Number.isFinite(wantStep)) {
+      if (wantRun) setRun(wantRun);
+      if (Number.isFinite(wantStep)) seek(wantStep);
+    }
+  }
+  markAway();
+  // Switched on by the last step's decision: the figures it moved keep their values without
+  // malfunctions, struck through in front of the new ones.
+  if (malfunctions.on && normal && steps[state.story].decision && state.run === "optimized" && Math.floor(state.t) === run().steps) {
+    kpis.was("score", score(normal.optimized));
+    window.Vici?.figure?.("kpi-score");
+  }
 
   boot.dataset.state = "done";
   document.documentElement.dataset.boot = "ready";
   setTimeout(() => boot.remove(), 400);
-  if (!guideSeen()) guide();
 
   // For tests and the curious: the runs as computed in this browser.
-  window.dispatchLab = { map: map.id, malfunctions: malfunctions.on, malfunctionSeed: malfunctions.on ? malfunctions.seed : null, runs, state, scenario, seek, setRun, play, pause, select, guide, facts };
+  window.dispatchLab = { map: map.id, malfunctions: malfunctions.on, malfunctionSeed: malfunctions.on ? malfunctions.seed : null, runs, state, scenario, steps, seek: (t) => { stopGlide(); seek(t); markAway(); }, setRun: (id) => { stopGlide(); setRun(id); markAway(); }, select, openStep, facts, F };
+}
+
+/** The steps in the band: a button per step; a click opens that step at once. Returns the buttons. */
+function writeStepper(steps, onPick) {
+  const ol = $("#stepper");
+  ol.replaceChildren(...steps.map((s, i) => {
+    const b = h("button", { type: "button", class: "vc-step__button", dataset: { step: String(i + 1) } },
+      h("span", { class: "vc-step__marker" }, String(i + 1)), h("span", { class: "vc-step__label" }, s.label));
+    b.addEventListener("click", () => onPick(i));
+    return h("li", { class: "vc-step" }, b);
+  }));
+  return [...ol.querySelectorAll(".vc-step__button")];
 }
 
 /**
- * The map switch in the header: one button per map, the one on screen pressed. Another map loads
- * that map's page, its address naming the map (?map=frankfurt, ?map=koeln); its runs are simulated
- * afresh, and the run on screen stays if the other map has it.
+ * The map switch in the band: one radio per map, the one on screen checked. Another map loads that
+ * map's page, its address naming the map (?map=frankfurt, ?map=koeln); its runs are simulated afresh,
+ * and the story's step and the run on screen stay.
  */
-function buildMapSwitch(root, current, currentRun, malfunctionsOn) {
-  for (const m of MAPS) {
-    const b = h("button", { type: "button", "aria-pressed": String(m.id === current.id), dataset: { map: m.id } }, m.name);
-    b.addEventListener("click", () => {
-      if (m.id === current.id) return;
+function buildMapSwitch(current, getState, malfunctionsOn) {
+  for (const input of document.querySelectorAll("#map-switch input[name=map]")) {
+    const m = MAPS.find((x) => x.id === input.value);
+    input.checked = m.id === current.id;
+    input.addEventListener("change", () => {
+      if (!input.checked || m.id === current.id) return;
+      const st = getState();
       const p = new URLSearchParams({ map: m.id });
       if (malfunctionsOn) p.set("malfunctions", "on");
-      if (m.runs.includes(currentRun())) p.set("run", currentRun());
+      p.set("story", String(st.story + 1));
       location.assign(`${location.pathname}?${p}`);
     });
-    root.appendChild(b);
   }
 }
 
 /**
- * The Malfunctions switch (js/ui/controls.js): loads the same map with the challenge's malfunctions on
- * or off (?malfunctions=on), at the run and step on screen, so a moment can be compared with and
- * without breakdowns; the map's runs are simulated afresh.
+ * The Malfunctions switch (js/ui/controls.js) and the last step's decision: load the same map with the
+ * challenge's malfunctions on or off (?malfunctions=on), at the run, step and story step on screen, so
+ * a moment can be compared with and without breakdowns; the map's runs are simulated afresh.
  */
-function switchMalfunctions(map, on, run, step) {
+function switchMalfunctions(map, on, st, { storyOnly = false } = {}) {
   const p = new URLSearchParams({ map: map.id });
   if (!on) p.set("malfunctions", "on");
-  p.set("run", run);
-  if (step > 0) p.set("step", String(step));
+  // The decision opens its own step again, with its own moment; the switch keeps the moment on screen.
+  if (!storyOnly) {
+    p.set("run", st.run);
+    if (Math.floor(st.t) > 0) p.set("step", String(Math.floor(st.t)));
+  }
+  p.set("story", String(st.story + 1));
   location.assign(`${location.pathname}?${p}`);
 }
 
 function showBanner(tone, title, text) {
-  const el = h("div", { class: `vc-alert vc-alert--${tone} banner`, role: "alert" },
+  const el = h("div", { class: `vc-alert vc-alert--${tone} dl-banner`, role: "alert" },
     h("div", { class: "vc-alert__body" }, h("strong", { class: "vc-alert__title" }, title), h("p", {}, text)));
   $("#banners").appendChild(el);
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB" data-dl-version="2.0.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,95 +8,157 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Dispatch Lab runs the T-Brain Mobility Challenge in the browser on two of its rail networks, Köln and Neu-Frankfurt: the challenge's baseline and an optimized planner, simulated and scored with the challenge's own rules, against the leaderboard's current best, with the challenge's malfunctions off or on.">
-  <title>Dispatch Lab — T-Brain Mobility Challenge</title>
+  <meta name="description" content="Dispatch Lab runs the T-Brain Mobility Challenge in the browser on two of its rail networks, Köln and Neu-Frankfurt: the challenge's baseline and a planner, simulated and scored with the challenge's own rules, against the best entry on its leaderboard, with the challenge's malfunctions off or on.">
+  <title>Dispatch Lab: rail dispatching, simulated</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
-  <!-- The look comes from Victor's design system Vici, copied unchanged into vici/ (vici/README.md).
-       It sits in cascade layers, so the app's own stylesheets below refine it without !important. -->
+  <!-- The look is Vici 2.0's, Victor's design system, copied unchanged into vici/ (vici/README.md). Its
+       stylesheet sits in cascade layers, so the page's own stylesheets below refine it without !important. -->
   <link rel="stylesheet" href="vici/dist/vici.min.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/panel.css">
-  <link rel="stylesheet" href="css/modals.css">
   <link rel="stylesheet" href="css/guide.css">
 
-  <!-- The theme before the page is drawn (light unless the visitor chose dark), then Vici's script. -->
-  <script src="js/theme.js"></script>
+  <!-- The theme before the page is drawn (vici-theme.js), then Vici's script and the page's own. -->
+  <script src="vici/dist/vici-theme.js"></script>
   <script src="vici/dist/vici.js" defer></script>
   <script type="module" src="js/main.js"></script>
 </head>
-<body class="app-shell">
-  <a class="vc-skip-link skip-link" href="#panel">Skip to the run's details</a>
+<body class="vc-screen dl-app">
+  <a class="vc-skip-link" href="#main">Skip to the step</a>
 
-  <header class="app-header">
-    <div class="brand">
-      <span class="vc-cell vc-cell--lilac" aria-hidden="true"><span class="vc-icon vc-icon--flag"></span></span>
-      <div class="brand-text">
-        <span class="brand-name">Dispatch Lab</span>
-        <span class="brand-sub" id="brand-sub">T-Brain Mobility Challenge</span>
+  <!-- The band: the name and its icon, SIMULATION, the story's steps, the map, How it works, the theme. -->
+  <header class="vc-header dl-band">
+    <div class="vc-header__inner">
+      <span class="vc-header__brand"><span class="vc-icon vc-icon--flag" aria-hidden="true"></span>Dispatch Lab</span>
+      <span class="vc-tag vc-tag--lg" id="mode-badge">SIMULATION</span>
+      <!-- The story's steps (js/steps.js): a click, the arrow keys or a clicker move between them, and
+           nothing moves on by itself. js/main.js writes the steps of the map on screen. -->
+      <ol class="vc-stepper dl-stepper" id="stepper" aria-label="The story">
+        <li class="vc-step vc-step--current" aria-current="step"><button type="button" class="vc-step__button" data-step="1"><span class="vc-step__marker">1</span><span class="vc-step__label">The challenge</span></button></li>
+        <li class="vc-step"><button type="button" class="vc-step__button" data-step="2"><span class="vc-step__marker">2</span><span class="vc-step__label">The baseline jams</span></button></li>
+        <li class="vc-step"><button type="button" class="vc-step__button" data-step="3"><span class="vc-step__marker">3</span><span class="vc-step__label">Its score</span></button></li>
+        <li class="vc-step"><button type="button" class="vc-step__button" data-step="4"><span class="vc-step__marker">4</span><span class="vc-step__label">The planner</span></button></li>
+        <li class="vc-step"><button type="button" class="vc-step__button" data-step="5"><span class="vc-step__marker">5</span><span class="vc-step__label">Against the best</span></button></li>
+        <li class="vc-step"><button type="button" class="vc-step__button" data-step="6"><span class="vc-step__marker">6</span><span class="vc-step__label">Your turn</span></button></li>
+      </ol>
+      <div class="vc-header__actions">
+        <!-- The map switch: another map loads that map's page (js/main.js). -->
+        <div class="vc-segmented dl-map-switch" id="map-switch" role="radiogroup" aria-label="Map">
+          <label><input type="radio" name="map" value="koeln" checked><span>Köln</span></label>
+          <label><input type="radio" name="map" value="frankfurt"><span data-vc-verbatim>Neu-Frankfurt</span></label>
+        </div>
+        <button type="button" class="vc-button vc-button--secondary vc-button--sm" id="btn-about" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"></span><span class="dl-about-text">How it works</span></button>
+        <span class="vc-tooltip-anchor">
+          <button type="button" class="vc-icon-button" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
+          <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dark theme</span>
+        </span>
       </div>
     </div>
-
-    <div class="header-badges">
-      <!-- The map switch: one button per map (js/main.js); another map loads that map's page. -->
-      <div id="map-switch" class="segmented map-switch" role="group" aria-label="Map"></div>
-      <span id="mode-badge" class="vc-tag mode-badge" data-mode="simulation" title="Simulated trains on one of the challenge's maps, not real operations">SIMULATION</span>
-      <span class="vc-tooltip-anchor">
-        <button type="button" id="btn-about" class="vc-button vc-button--secondary about-btn" aria-labelledby="tip-about"><span class="vc-icon vc-icon--info" aria-hidden="true"></span><span class="btn-text">How it works</span></button>
-        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-about">How it works</span>
-      </span>
-      <!-- Vici's theme toggle (vici.js switches the theme and remembers the choice). -->
-      <span class="vc-tooltip-anchor">
-        <button type="button" class="vc-icon-button theme-toggle" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
-        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dark theme</span>
-      </span>
-    </div>
-
-    <div id="kpis" class="kpis" role="group" aria-label="Key figures of the run on screen"></div>
   </header>
 
-  <nav id="controls" class="controls" aria-label="Run and playback"></nav>
-
-  <main class="workspace">
-    <section class="map-panel" aria-label="The rail network with its trains">
-      <div id="map"></div>
+  <main class="vc-screen__main" id="main" tabindex="-1">
+    <!-- The claim of the step on screen, its figure marked, and the four key figures (js/ui/kpis.js). -->
+    <section class="vc-screen__head dl-head" aria-label="This step">
+      <div>
+        <h1 class="vc-claim" id="claim" aria-live="polite"><!-- build:claim -->36 trains must serve <mark>108 stops</mark> on Köln&#39;s rail network, on time and without getting in each other&#39;s way.<!-- /build:claim --></h1>
+        <p id="claim-sub"><!-- build:sub -->A simulation of the <span data-vc-verbatim>T-Brain Mobility Challenge</span> on its Köln map: the challenge&#39;s baseline and a planner, scored in your browser with the challenge&#39;s own rules.<!-- /build:sub --></p>
+        <p class="dl-away" id="away" hidden><span id="away-text"></span> <button type="button" class="vc-button vc-button--ghost vc-button--sm" id="away-back">Back to this step</button></p>
+      </div>
+      <div class="vc-figures dl-figures" id="kpis" role="group" aria-label="Key figures of the run on screen">
+        <article class="vc-stat" id="kpi-score" data-vc-kpi="Score"><p class="vc-stat__label">Score</p><p class="vc-stat__value" id="kpi-score-value">0.0</p><p class="vc-stat__note" id="kpi-score-sub">at step 0</p></article>
+        <article class="vc-stat" id="kpi-best" data-vc-kpi="Against the best"><p class="vc-stat__label">Against the best</p><p class="vc-stat__value" id="kpi-best-value">…</p><p class="vc-stat__note" id="kpi-best-sub">final score against −37,374</p></article>
+        <article class="vc-stat" id="kpi-trains" data-vc-kpi="Trains arrived"><p class="vc-stat__label">Trains arrived</p><p class="vc-stat__value" id="kpi-trains-value">0<span class="vc-stat__unit">of 36</span></p><p class="vc-stat__note" id="kpi-trains-sub">none yet</p></article>
+        <article class="vc-stat" id="kpi-stops" data-vc-kpi="Stops served"><p class="vc-stat__label">Stops served</p><p class="vc-stat__value" id="kpi-stops-value">0<span class="vc-stat__unit">of 108</span></p><p class="vc-stat__note" id="kpi-stops-sub">with a real stop</p></article>
+      </div>
     </section>
-    <section id="panel" class="side-panel" aria-label="The run's details" tabindex="-1"></section>
+
+    <!-- Two panels: the network with its trains (Exhibit 1), and the story of the run beside it. -->
+    <div class="vc-screen__body dl-body">
+      <section class="dl-stage" data-vc-panel aria-labelledby="stage-label">
+        <p class="vc-panel-label" id="stage-label">The network</p>
+        <figure class="vc-exhibit dl-exhibit">
+          <figcaption><span class="vc-exhibit__no">Exhibit 1</span><span id="exhibit-caption">The trains on Köln&#39;s network at the step shown</span></figcaption>
+          <!-- The run on screen, malfunctions, and the steps of the simulation: every move is a click or a key. -->
+          <div id="controls" class="dl-controls" role="group" aria-label="Run and step"></div>
+          <div id="map" class="dl-map"></div>
+          <p class="vc-exhibit__source" id="exhibit-source">Source: the challenge&#39;s Köln map and rules; planner recorded in Python; scores checked against the Python runner.</p>
+        </figure>
+      </section>
+      <section class="dl-story" id="panel-wrap" data-vc-panel aria-labelledby="story-label">
+        <p class="vc-panel-label" id="story-label">The story</p>
+        <p class="dl-relation" id="relation" data-vc-relation>Left, the trains on the network at the step shown; right, what the run does and where its points go.</p>
+        <section id="panel" class="dl-panel vc-tabs" aria-label="The run's details" tabindex="-1"></section>
+      </section>
+    </div>
+
+    <!-- The decision bar: what the step asks and the one primary action. -->
+    <div class="vc-turn dl-turn" id="turn" role="region" aria-label="Your turn">
+      <p class="vc-turn__text"><strong class="vc-turn__title" id="turn-title">Next</strong><span id="turn-ask">First, the challenge&#39;s own baseline dispatches the trains.</span></p>
+      <button type="button" class="vc-button vc-button--ghost" id="btn-back" disabled><span class="vc-icon vc-icon--chevron-left" aria-hidden="true"></span>Back</button>
+      <button type="button" class="vc-button vc-button--secondary" id="btn-secondary" hidden>Leave them off</button>
+      <button type="button" class="vc-button vc-attention" id="btn-next">Next: the baseline jams<span class="vc-icon vc-icon--chevron-right" aria-hidden="true"></span></button>
+    </div>
+
+    <!-- How it works: Vici's guide. vici.js builds the rail and opens it once per browser tab; the chapters
+         below are Köln's, written by tools/build-page.mjs, and js/ui/guide.js rewrites them for the map on screen. -->
+    <dialog class="vc-dialog vc-guide dl-guide" id="guide" aria-labelledby="guide-title" data-vc-guide data-vc-guide-auto data-vc-guide-count="{n} of {total}" data-vc-guide-rail="Chapters">
+      <header class="vc-dialog__header">
+        <h2 class="vc-dialog__title" id="guide-title">How the challenge works</h2>
+        <button type="button" class="vc-icon-button" data-vc-close aria-label="Close"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
+      </header>
+      <div class="vc-guide__chapters" id="guide-chapters"><!-- build:guide -->
+        <section class="vc-guide__chapter" data-vc-chapter="what" data-vc-nav="What it does"><h3>Get 36 trains through a busy rail hub, on time</h3><p class="vc-guide__lead">The <span data-vc-verbatim>T-Brain Mobility Challenge</span> is a coding challenge by Deutsche Telekom and <span data-vc-verbatim>T-Systems</span> for their data scientists. The task: write a dispatcher, a program that tells every train on a rail network what to do, step by step.</p><figure class="dl-guide-figure"><div class="dl-drawing" data-dl-drawing="network"></div><figcaption>Köln, the larger of the two maps in the challenge&#39;s final: Stop 14 in the middle, the hub where 12 of its 16 lines meet, and lines out to Essen and Frankfurt. The challenge runs on Flatland, an open-source railway simulator. The file of the Köln map mentions only Essen and Frankfurt, in its line names, so most of its stations keep their number.</figcaption><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-points"><caption>What the dispatcher must do</caption><tbody><tr><th scope="row">Stop where the timetable says</th><td>Each train has a timetable: the stations it must halt at on its way, and a time window at each. The 36 trains have 108 stops to serve between them.</td></tr><tr><th scope="row">Arrive on time</th><td>Every train should reach its destination by the time its timetable gives.</td></tr><tr><th scope="row">Never get in each other&#39;s way</th><td>Two trains can&#39;t share a piece of track. A train held back by another costs points, and trains that block each other can jam the whole network.</td></tr><tr><th scope="row">Lose as few points as possible</th><td>Every mistake costs penalty points, and the score is minus their sum: the closer to zero, the better. The best score on the challenge&#39;s leaderboard (October 2026) is −37,374: the target to beat.</td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="how" data-vc-nav="How it works"><h3>Four figures follow the run on screen</h3><p class="vc-guide__lead">Your browser simulates every step with the challenge&#39;s rules and gets the Python runner&#39;s scores to the last digit. The four figures at the top right follow the step on screen.</p><div class="vc-table-wrap"><table class="vc-table vc-table--compact"><caption>Key figures</caption><thead><tr><th scope="col">Figure</th><th scope="col">What it measures</th><th scope="col" class="vc-num">Optimized run, at its end</th></tr></thead><tbody><tr><th scope="row">Score</th><td>The run&#39;s points so far at the step on screen; minus the sum of its penalties, so zero is perfect</td><td class="vc-num">−27,655.3</td></tr><tr><th scope="row">Against the best</th><td>The run&#39;s final score minus the best entry on the challenge&#39;s leaderboard (−37,374): above zero beats it</td><td class="vc-num">+9,718.8</td></tr><tr><th scope="row">Trains arrived</th><td>Trains that have reached their destination by the step on screen, of all the map&#39;s trains</td><td class="vc-num">36 of 36</td></tr><tr><th scope="row">Stops served</th><td>Stops where a train halted at a platform in time, of all the timetabled stops</td><td class="vc-num">72 of 108</td></tr></tbody></table></div></section>
+        <section class="vc-guide__chapter" data-vc-chapter="network" data-vc-nav="The network"><h3>A railway made of grid cells</h3><p class="vc-guide__lead">Flatland lays the railway out on a grid of 120 × 100 cells. Each cell holds one piece of track, and a train always fills exactly one cell.</p><figure class="dl-guide-figure"><div class="dl-drawing" data-dl-drawing="pieces"></div><figcaption>The pieces of a Flatland railway (a made-up example, not part of Köln).</figcaption><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-points"><caption>The pieces</caption><tbody><tr><th scope="row">Tracks</th><td>Trains follow the track. They can&#39;t turn around on the open line, only at the end of a track.</td></tr><tr><th scope="row">Switches</th><td>At a switch the track splits, and the dispatcher decides which way a train goes.</td></tr><tr><th scope="row">Stations</th><td>A station is a group of platforms. Köln has 16: 3 named after the places in its line names (Essen, Frankfurt (branch line), Frankfurt) and 13 without a name, which the map labels by their number in the scenario, between Stop 1 and Stop 17. Stop 14 is the hub: 12 of the 16 lines call there.</td></tr><tr><th scope="row">Level-free crossings</th><td>Where two tracks cross on a bridge (41 times in Köln), trains pass each other freely.</td></tr><tr><th scope="row">Buffer stops</th><td>Trains enter the map at their first station, at the end of a line, and leave it as soon as they reach their destination.</td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="timetable" data-vc-nav="Trains and timetables"><h3>Every train has a timetable</h3><p class="vc-guide__lead">36 trains run on the network, each on its own route through the stations and with a time window at each one.</p><figure class="dl-guide-figure"><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-timetable"><caption>Example: the timetable of <span data-vc-verbatim>RB westb 1</span></caption><thead><tr><th scope="col">Station</th><th scope="col">Role</th><th scope="col" class="vc-num">Arrive by</th><th scope="col" class="vc-num">Leave from</th></tr></thead><tbody><tr><th scope="row">Stop 14</th><td>start</td><td class="vc-num">none</td><td class="vc-num">step 0</td></tr><tr><th scope="row">Stop 9</th><td>stop</td><td class="vc-num">step 98</td><td class="vc-num">step 52</td></tr><tr><th scope="row">Stop 10</th><td>destination</td><td class="vc-num">step 148</td><td class="vc-num">none</td></tr></tbody></table></div><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-kinds"><caption>The 36 trains: 16 local trains (the Regionalbahn (RB) and S-Bahn (commuter rail) lines), 12 express trains (the Intercity (IC) and Panorama lines) and 8 high-speed trains (the Intercity Express (ICE) lines)</caption><tbody><tr><th scope="row"><span class="dl-drawing dl-drawing--swatch" data-dl-drawing="train"></span>Local: the Regionalbahn (RB) and S-Bahn (commuter rail) lines</th><td>16 trains, one cell every second step</td></tr><tr><th scope="row"><span class="dl-drawing dl-drawing--swatch" data-dl-drawing="train"></span>Express: the Intercity (IC) and Panorama lines</th><td>12 trains, one cell per step</td></tr><tr><th scope="row"><span class="dl-drawing dl-drawing--swatch" data-dl-drawing="train"></span><span data-vc-verbatim>High-Speed</span>: the Intercity Express (ICE) lines</th><td>8 trains, one cell per step</td></tr></tbody></table></div><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-points"><caption>What the timetable means</caption><tbody><tr><th scope="row">Time runs in steps</th><td>Everything happens in steps, like the ticks of a clock. The episode ends when every train has arrived, or after 1,710 steps.</td></tr><tr><th scope="row">A stop means stopping</th><td>At each stop the train must come to a halt at one of the station&#39;s platforms. Driving through doesn&#39;t count: the stop is lost (684 points).</td></tr><tr><th scope="row">Two times per stop</th><td>Arrive by: the latest step to reach the station; every step later costs 0.5 points, 1 at the destination. Leave from: the earliest step to set off again; every step earlier costs 1.75.</td></tr><tr><th scope="row">Train names</th><td>A name gives the train&#39;s line and a number: <span data-vc-verbatim>RB westb 1</span> runs on the line RB_west2, from Stop 14 to Stop 10. The ICE lines are named after where they lead (Essen, Frankfurt), most others after a compass point in German (ost, west, süd and nord: east, west, south and north). S clock and S counter run the same S-Bahn loop from Stop 14 and back, in opposite directions.</td></tr><tr><th scope="row">Speeds</th><td>The scenario gives express trains 0.8 of a cell per step and local trains 0.6. Flatland rounds every speed so that a cell takes a whole number of steps: express trains run as fast as high-speed trains, one cell per step, and local trains take two steps per cell.</td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="decisions" data-vc-nav="Decisions and conflicts"><h3>One decision per train, every step</h3><p class="vc-guide__lead">At every step the dispatcher gives each train one of five commands. Then the simulator moves all trains at the same time, each by at most one cell, wherever the cell ahead is free.</p><figure class="dl-guide-figure"><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-commands"><caption>The five commands</caption><tbody><tr><th scope="row">Forward</th><td>Keep straight on and speed up.</td></tr><tr><th scope="row">Left</th><td>At a switch, take the left branch.</td></tr><tr><th scope="row">Right</th><td>At a switch, take the right branch.</td></tr><tr><th scope="row">Stop moving</th><td>Brake to a halt (it takes a step or two).</td></tr><tr><th scope="row">Do nothing</th><td>Carry on as before: moving on, or standing still.</td></tr></tbody></table></div><div class="dl-drawing dl-drawing--scenes" data-dl-drawing="conflicts" data-dl-taken=" It costs 1,282.5 × the train&#39;s speed (1,282.5 points for an express or high-speed train at full speed, 641.25 for a local train), once each time a moving train is stopped this way; standing, it costs nothing more."></div><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-points"><caption>Speed and what the dispatcher sees</caption><tbody><tr><th scope="row">Speeding up and braking</th><td>Trains change speed gradually: moving off, a train gains 0.3 of a cell per step until it reaches its top speed, and braking takes 0.5 off per step. A train halts in the cell where its speed reaches zero, so the dispatcher has to brake in time to stop at a platform.</td></tr><tr><th scope="row">What the dispatcher sees</th><td>The challenge offers each train a view of the tracks ahead, or a view of the whole network. A dispatcher can also plan ahead: it knows every timetable from the start.</td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="score" data-vc-nav="The score"><h3>Penalty points: the closer to zero, the better</h3><p class="vc-guide__lead">Every mistake costs penalty points, and the score is minus their sum. The challenge scales its penalties to the episode&#39;s 1,710 steps: a lost stop, for example, costs 0.4 × 1,710 = 684 points.</p><figure class="dl-guide-figure"><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-penalties"><caption>The penalties</caption><thead><tr><th scope="col">Penalty</th><th scope="col">When</th><th scope="col" class="vc-num">Points</th></tr></thead><tbody><tr data-tone="danger" data-kind="collision"><th scope="row">Collision</th><td>A moving train is held back by another one. Speed: the share of a cell it was moving per step (1 for an express or high-speed train at full speed, ½ for a local train).</td><td class="vc-num">1,282.5 × speed</td></tr><tr data-tone="danger" data-kind="stop"><th scope="row">Stop not served</th><td>The train never reached the station, or drove through without halting.</td><td class="vc-num">684</td></tr><tr data-tone="danger" data-kind="not_arrived"><th scope="row">Not arrived by the end</th><td>Counted at the end: how late it would arrive from where it stands, by the shortest way at full speed.</td><td class="vc-num">its delay</td></tr><tr data-tone="danger" data-kind="cancelled"><th scope="row">Never set off</th><td>The train never entered the network. Trip: the steps its shortest journey takes.</td><td class="vc-num">4 × (trip + 513)</td></tr><tr data-tone="warning" data-kind="target_late"><th scope="row">Late at the destination</th><td>For each step after its arrival time.</td><td class="vc-num">1 per step</td></tr><tr data-tone="warning" data-kind="stop_late"><th scope="row">Late at a stop</th><td>For each step after a stop&#39;s arrive-by time.</td><td class="vc-num">0.5 per step</td></tr><tr data-tone="warning" data-kind="stop_early"><th scope="row">Leaving a stop early</th><td>For each step before a stop&#39;s leave-from time.</td><td class="vc-num">1.75 per step</td></tr></tbody></table></div><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-points"><caption>What the points add up to</caption><tbody><tr><th scope="row">Stops matter most</th><td>Skipping one stop costs as much as arriving 684 steps late at the destination. A dispatcher that gets every train through but serves none of the 108 stops still loses 73,872 points.</td></tr><tr><th scope="row">When points count</th><td>A collision counts at once. A train&#39;s stops and its delay count when it reaches its destination, or when the episode ends: during a run, the score lags behind what the map shows.</td></tr><tr><th scope="row">Zero is out of reach here</th><td>6 trains (S clock 1, S clock 2, S clock 3, S counter 1, S counter 2, S counter 3) start on the cell that is their destination: the simulator finishes each the moment it enters, so all their 36 stops are lost (24,624 points), whatever the dispatcher does. 6 more trains are too slow for their own timetables, even on empty track, at full speed and without halting: at least 386.5 points between them. No dispatcher can score better than −25,010.5.</td></tr><tr><th scope="row">The best on the leaderboard: −37,374</th><td>The current best score on the challenge&#39;s leaderboard, as the project brief gives it. It is not simulated here; the page shows it on both maps as the target to beat.</td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="results" data-vc-nav="Three results"><h3>From gridlock to every train at its destination</h3><p class="vc-guide__lead">Dispatch Lab runs two dispatchers on Köln, the challenge&#39;s baseline and its own planner, against the leaderboard&#39;s best, the target to beat. Each bar shows the points lost: the shorter, the better.</p><figure class="dl-guide-figure dl-guide-results"><div class="vc-bars" role="img" aria-label="Points lost: Baseline −270,672.8, Current best −37,374, Optimized −27,655.3"><div class="vc-bars__row" data-run="baseline"><span class="vc-bars__label">Baseline<small>Simulated in your browser</small></span><span class="vc-bars__track"><span class="vc-bars__bar" data-dl-value="100.0"></span></span><span class="vc-bars__value">−270,672.8</span></div><div class="vc-bars__row" data-run="best"><span class="vc-bars__label">Current best<small>From the project brief, not simulated</small></span><span class="vc-bars__track"><span class="vc-bars__bar" data-dl-value="13.8"></span></span><span class="vc-bars__value">−37,374</span></div><div class="vc-bars__row is-point" data-run="optimized"><span class="vc-bars__label">Optimized<small>Planned in Python beforehand, replayed here</small></span><span class="vc-bars__track"><span class="vc-bars__bar" data-dl-value="10.2"></span></span><span class="vc-bars__value">−27,655.3</span></div></div><figcaption>Points lost on Köln, on the baseline&#39;s scale: the shorter, the better.</figcaption><div class="vc-table-wrap"><table class="vc-table vc-table--compact dl-guide-cards"><caption>What each one does</caption><tbody><tr data-run="baseline"><th scope="row">Baseline</th><td><p>The challenge&#39;s starting point. Every train takes the shortest way to its destination and never waits: not for other trains, and not at its stations.</p><p>163 collisions. From step 228 on, 16 trains block each other and nothing moves again: 20 of 36 trains arrive (6 of them the moment they enter), and 4 of 108 stops are served.</p><p><button type="button" class="vc-button vc-button--secondary vc-button--sm" data-dl-show="jam">Show it on the map</button></p></td></tr><tr data-run="best"><th scope="row">Current best</th><td><p>The best entry on the challenge&#39;s leaderboard (October 2026), as the project brief gives it. Its code is not public, so it can&#39;t be replayed here.</p><p>It is the target to beat: the page shows the same figure on both maps. Only the score is known, not how it was reached.</p></td></tr><tr data-run="optimized"><th scope="row">Optimized</th><td><p>This page&#39;s own planner, <span data-vc-verbatim>PlannerController v2</span>, books every train&#39;s route, stops and timing together, then keeps improving the plan a few trains at a time.</p><p>No collision and no gridlock: all 36 trains arrive by step 886, 6 of them the moment they enter, and 72 of 108 stops are served. 24,624 of the 27,655.25 points come from those six (S clock 1, S clock 2, S clock 3, S counter 1, S counter 2, S counter 3): they start on their destination and lose all their 36 stops, whatever the dispatcher does. No dispatcher can score better than −25,010.5.</p><p><button type="button" class="vc-button vc-button--secondary vc-button--sm" data-dl-show="planner">Show the planner on the map</button></p></td></tr></tbody></table></div></figure></section>
+        <section class="vc-guide__chapter" data-vc-chapter="present" data-vc-nav="How to present"><h3>Show it in seven minutes</h3><p class="vc-guide__lead">Six steps, seven minutes in all. Close the guide on the first step and move on with Next, the arrow keys or a clicker.</p><ol class="vc-guide__path"><li><strong>1. The challenge.</strong> <span class="vc-guide__say">“<span data-fig="step.challenge">36 trains must serve 108 stops on Köln&#39;s rail network, on time and without getting in each other&#39;s way.</span> The best entry on the leaderboard loses 37,374 points.”</span> <span class="vc-guide__time">1 min</span></li><li><strong>2. The baseline jams.</strong> <span class="vc-guide__say">“<span data-fig="step.jam">From step 228 the baseline is stuck: 16 trains block each other for good.</span>”</span> <span class="vc-guide__time">1 min</span></li><li><strong>3. Its score.</strong> <span class="vc-guide__say">“<span data-fig="step.baseline-score">The baseline loses 270,672.8 points, 7.2 times the 37,374 the best entry loses.</span> Point at Score.”</span> <span class="vc-guide__time">1 min</span></li><li><strong>4. The planner.</strong> <span class="vc-guide__say">“<span data-fig="step.planner">The planner gets all 36 trains to their destination by step 886, without a collision.</span> Point at Trains arrived.”</span> <span class="vc-guide__time">2 min</span></li><li><strong>5. Against the best.</strong> <span class="vc-guide__say">“<span data-fig="step.best">The planner scores −27,655.3, 9,718.8 points better than the best entry&#39;s −37,374.</span> No dispatcher can score better than −25,010.5.”</span> <span class="vc-guide__time">1 min</span></li><li><strong>6. Your turn.</strong> <span class="vc-guide__say">“Switch the breakdowns on: every key figure is worked out again with trains breaking down at random.”</span> <span class="vc-guide__time">1 min</span></li></ol></section>
+      <!-- /build:guide --></div>
+      <footer class="vc-dialog__footer vc-guide__footer">
+        <span class="vc-guide__count"></span>
+        <button type="button" class="vc-button vc-button--ghost" data-vc-guide-back><span class="vc-icon vc-icon--chevron-left" aria-hidden="true"></span>Back</button>
+        <button type="button" class="vc-button" data-vc-guide-next data-vc-guide-done="Start">Next<span class="vc-icon vc-icon--chevron-right" aria-hidden="true"></span></button>
+      </footer>
+    </dialog>
   </main>
 
-  <footer class="app-footer">
-    <p class="footer-note"><span class="vc-icon vc-icon--check" aria-hidden="true"></span><span>Simulated and scored in your browser<span class="long">, checked step by step against the Python runner</span></span></p>
+  <footer class="vc-screen__foot dl-foot">
     <p class="vc-byline">
       <span class="vc-byline__label">Built by</span>
-      <span class="vc-byline__person"><span class="vc-avatar vc-avatar--xs"><img src="vici/assets/brand/portrait-96.jpg" alt="" width="96" height="96"></span><span class="vc-byline__name">Victor Pflüger</span></span>
-      <span class="vc-byline__links">
-        <a class="vc-byline__icon" href="https://www.linkedin.com/in/victorpflueger" target="_blank" rel="author noopener" aria-label="Victor Pflüger on LinkedIn (opens in a new tab)"><img class="vc-platform-mark" src="vici/assets/marks/linkedin.png" alt="" width="840" height="779"></a>
-        <a class="vc-byline__icon" href="https://victorpflueger.github.io/VIP/index.html" target="_blank" rel="author noopener" aria-label="Victor Pflüger's website (opens in a new tab)"><span class="vc-icon vc-icon--globe-hex" aria-hidden="true"></span></a>
+      <a class="vc-byline__person" href="https://www.linkedin.com/in/victorpflueger" rel="author">
+        <span class="vc-avatar vc-avatar--xs"><img src="vici/assets/brand/portrait-96.jpg" alt="" width="96" height="96"></span>
+        <span class="vc-byline__name">Victor Pflüger</span>
+        <img class="vc-platform-mark" src="vici/assets/marks/linkedin.png" alt="" width="840" height="779">
+        <span class="vc-visually-hidden"> on LinkedIn</span>
+      </a>
+      <span class="vc-tooltip-anchor">
+        <a class="vc-byline__icon" href="https://victorpflueger.github.io/VIP/index.html" rel="author" aria-label="Victor Pflüger's website"><span class="vc-icon vc-icon--globe" aria-hidden="true"></span></a>
+        <span class="vc-tooltip" aria-hidden="true">Website</span>
       </span>
     </p>
-    <div class="footer-end"></div>
+    <span class="dl-foot-note">Simulated trains on the challenge&#39;s own maps, scored in your browser and checked step by step against the challenge&#39;s Python runner.</span>
   </footer>
 
-  <div id="banners" class="banner-stack"></div>
+  <div id="banners" class="dl-banners"></div>
 
-  <!-- Boot screen: removed by js/main.js once the runs are simulated. Without JavaScript modules (for
-       example when opened from disk via file://) it stays and explains what to do. -->
-  <div id="boot" class="boot" data-state="loading">
-    <div class="boot-card">
-      <div class="boot-brand">
-        <span class="vc-cell vc-cell--lilac vc-cell--xl" aria-hidden="true"><span class="vc-icon vc-icon--flag"></span></span>
-        <span class="brand-name">Dispatch Lab</span>
-      </div>
-      <p class="boot-status" role="status" aria-live="polite"><span class="vc-spinner" aria-hidden="true"></span><span id="boot-status">Starting Dispatch Lab…</span></p>
-      <ul id="boot-steps" class="boot-steps"></ul>
-      <p id="boot-detail" class="vc-alert vc-alert--danger boot-detail" hidden></p>
-      <div class="boot-help">
+  <!-- Loading screen: removed by js/main.js once the runs are simulated. Without JavaScript modules (for
+       example when opened from disk, at a file:// address) it stays and says what to do. -->
+  <div id="boot" class="dl-boot" data-state="loading">
+    <div class="dl-boot-card">
+      <p class="dl-boot-brand"><span class="vc-icon vc-icon--flag vc-icon--xl" aria-hidden="true"></span><span>Dispatch Lab</span></p>
+      <p class="dl-boot-status" role="status" aria-live="polite"><span class="vc-spinner" aria-hidden="true"></span><span id="boot-status">Starting Dispatch Lab…</span></p>
+      <ul id="boot-steps" class="dl-boot-steps"></ul>
+      <p id="boot-detail" class="vc-alert vc-alert--danger dl-boot-detail" hidden></p>
+      <div class="dl-boot-help">
         <p>Still on this screen? Dispatch Lab has to be served over http or https. Browsers block its program modules when <code>index.html</code> is opened straight from disk, at an address starting with <code>file://</code>.</p>
         <p>To run it on your computer, open a terminal in this folder, run <code>python -m http.server 8000</code>, then open <code>http://localhost:8000</code>. Published on GitHub Pages, it works as is.</p>
       </div>
-      <noscript><p class="boot-detail">Dispatch Lab needs JavaScript. Allow it for this site and reload the page.</p></noscript>
+      <noscript><p class="dl-boot-detail">Dispatch Lab needs scripts to run. Allow them for this site and reload the page.</p></noscript>
     </div>
   </div>
 </body>

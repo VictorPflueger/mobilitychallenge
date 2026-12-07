@@ -1,72 +1,95 @@
-// Header KPI strip, four of Vici's stat cards for the run on screen: the score at the step shown,
-// the final score against the leaderboard's current best (js/maps.js: a figure from the project
-// brief, the same on both maps), the trains that reached their destination and the stops served with
-// a real stop. Each tile pairs one value with a line of context (Bach et al. 2022). A tile that shows
-// an outcome takes that outcome's tone.
+// The four key figures at the top right, Vici's vc-stat tiles in a vc-figures row (index.html): the
+// score at the step on screen, the run's final score against the best entry on the challenge's
+// leaderboard (js/maps.js: a figure from the project brief, the same on both maps), the trains that
+// reached their destination and the stops served with a real stop. While the map moves inside a step
+// they follow it quietly; when a step of the story opens, every figure that moved is set through
+// Vici.figure(), which draws the highlighter across it, so the room sees which figure the step moved.
+// The guide's How it works chapter explains each one (js/guide-html.js).
 
-import { h } from "../dom.js";
 import { count, score, signed } from "../format.js";
 import { STATE } from "../engine/env.js";
 
-/** ctx: { map } (js/maps.js). */
-export function createKpis(container, { map }) {
-  const leaderboard = map.leaderboard;
-  const make = (id, label) => {
-    const value = h("div", { class: "vc-stat__value kpi-value", id: `kpi-${id}-value` }, "—");
-    const note = h("div", { class: "vc-stat__note kpi-sub", id: `kpi-${id}-sub` }, "");
-    const el = h("div", { class: "vc-stat kpi", dataset: { tone: "muted" }, role: "group", "aria-label": label },
-      h("div", { class: "vc-stat__label kpi-label" }, label), value, note);
-    container.appendChild(el);
-    return { el, value, note };
-  };
-  const tiles = {
-    score: make("score", "Score"),
-    best: make("best", "Final vs. the best"),
-    trains: make("trains", "Trains arrived"),
-    stops: make("stops", "Stops served")
-  };
+const $ = (id) => document.getElementById(id);
 
-  const set = (tile, text, tone, note) => {
-    if (tile.value.textContent !== text) tile.value.textContent = text;
-    tile.el.dataset.tone = tone;
-    if (tile.note.textContent !== note) { tile.note.textContent = note; tile.note.title = note; }
-  };
-
-  /** run: a simulated run; t: the step on screen; scenario: the engine's scenario. */
-  function update(run, t, scenario) {
-    const f = run.frames;
-    const n = f.n;
-    const last = t >= run.steps;
-    set(tiles.score, score(f.total[t]), last ? "" : "", last ? `final, after ${count(run.steps)} steps` : `at step ${count(t)}; final ${score(run.score)}`);
-
-    const diff = run.score - leaderboard;
-    set(tiles.best, signed(diff), diff > 0 ? "resolved" : "affected", `${score(run.score)} vs ${count(leaderboard)}`);
-
-    let arrived = 0;
-    let onTime = 0;
-    for (let i = 0; i < n; i += 1) {
-      if (f.state[t * n + i] === STATE.DONE) {
-        arrived += 1;
-        if (f.lateBy[t * n + i] === 0) onTime += 1;
-      }
+/** The values the tiles show for run at step t: { score, best, trains, stops }, each { value, unit, note }. */
+export function kpiValues(run, t, scenario, leaderboard) {
+  const f = run.frames;
+  const n = f.n;
+  const last = t >= run.steps;
+  const diff = run.score - leaderboard;
+  let arrived = 0;
+  let onTime = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (f.state[t * n + i] === STATE.DONE) {
+      arrived += 1;
+      if (f.lateBy[t * n + i] === 0) onTime += 1;
     }
-    const trainsTone = !last ? "" : arrived === n ? "resolved" : "affected";
-    set(tiles.trains, `${arrived} / ${n}`, trainsTone, arrived ? `${onTime} of them on time` : last ? "none reached its destination" : "none yet");
+  }
+  let total = 0;
+  let served = 0;
+  let passed = 0;
+  run.timetable.forEach((tt, i) => {
+    const a = scenario.agents[i];
+    for (let k = 1; k < a.waypoints.length - 1; k += 1) {
+      total += 1;
+      if (tt.stopped[k] !== null && tt.stopped[k] <= t) served += 1;
+      else if (tt.departed[k] !== null && tt.departed[k] <= t) passed += 1;
+    }
+  });
+  return {
+    score: { value: score(f.total[t]), unit: "", note: last ? `final, after ${count(run.steps)} steps` : `at step ${count(t)}; final ${score(run.score)}`, tone: "" },
+    best: { value: signed(diff), unit: "", note: `final ${score(run.score)} against ${count(leaderboard)}`, tone: diff > 0 ? "success" : "danger" },
+    trains: { value: count(arrived), unit: `of ${count(n)}`, note: arrived ? `${count(onTime)} of them on time` : last ? "none reached its destination" : "none yet", tone: last ? (arrived === n ? "success" : "danger") : "" },
+    stops: { value: count(served), unit: `of ${count(total)}`, note: passed ? `${count(passed)} passed without stopping` : last && served < total ? `${count(total - served)} not served` : "with a real stop", tone: last ? (served === total ? "success" : "danger") : "" }
+  };
+}
 
-    let total = 0;
-    let served = 0;
-    let passed = 0;
-    run.timetable.forEach((tt, i) => {
-      const a = scenario.agents[i];
-      for (let k = 1; k < a.waypoints.length - 1; k += 1) {
-        total += 1;
-        if (tt.stopped[k] !== null && tt.stopped[k] <= t) served += 1;
-        else if (tt.departed[k] !== null && tt.departed[k] <= t) passed += 1;
+/** ctx: { map } (js/maps.js). */
+export function createKpis({ map, scenario }) {
+  const ids = ["score", "best", "trains", "stops"];
+  const shown = Object.fromEntries(ids.map((id) => [id, null]));
+
+  function write(id, v, { mark }) {
+    const tile = $(`kpi-${id}`);
+    const valueEl = $(`kpi-${id}-value`);
+    const note = $(`kpi-${id}-sub`);
+    const key = `${v.value}|${v.unit}`;
+    const moved = shown[id] !== null && shown[id] !== key;
+    if (shown[id] !== key) {
+      // the number, and its unit in Vici's vc-stat__unit after it
+      let unit = valueEl.querySelector(".vc-stat__unit");
+      if (v.unit && !unit) { unit = document.createElement("span"); unit.className = "vc-stat__unit"; valueEl.append(unit); }
+      if (!v.unit && unit) { unit.remove(); unit = null; }
+      if (unit) unit.textContent = v.unit;
+      if (mark && moved && window.Vici?.figure) window.Vici.figure(tile, v.value);
+      else {
+        for (const c of [...valueEl.childNodes]) if (c !== unit && !c.classList?.contains("vc-stat__was")) c.remove();
+        valueEl.insertBefore(document.createTextNode(v.value), unit);
+        tile.removeAttribute("data-vc-changed");
       }
-    });
-    const stopsTone = !last ? "" : served === total ? "resolved" : "affected";
-    set(tiles.stops, `${served} / ${total}`, stopsTone, passed ? `${passed} passed without stopping` : last && served < total ? `${total - served} not served` : "with a real stop");
+      shown[id] = key;
+    }
+    if (note.textContent !== v.note) note.textContent = v.note;
+    tile.dataset.tone = v.tone;
   }
 
-  return { update };
+  /**
+   * run: a simulated run; t: the step on screen. mark: true when a step of the story has just opened,
+   * so the figures it moved take the highlighter; false while the map moves or the person scrubs.
+   */
+  function update(run, t, { mark = false } = {}) {
+    const values = kpiValues(run, t, scenario, map.leaderboard);
+    for (const id of ids) write(id, values[id], { mark });
+  }
+
+  /** Strikes a figure's earlier value through in front of the new one (s.vc-stat__was), as a decision moved it. */
+  function was(id, text) {
+    const valueEl = $(`kpi-${id}-value`);
+    let s = valueEl.querySelector(".vc-stat__was");
+    if (!text) { s?.remove(); return; }
+    if (!s) { s = document.createElement("s"); s.className = "vc-stat__was"; valueEl.prepend(s); }
+    s.textContent = text;
+  }
+
+  return { update, was };
 }

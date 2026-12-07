@@ -18,7 +18,7 @@
 /* Chart frames: a little tighter than Vici's default in the panel. */
 .panel-section .vc-chart { padding: 14px 16px 14px; gap: 10px; }
 .vc-chart figcaption { display: flex; flex-direction: column; gap: 2px; }
-.vc-chart__title { font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--fs-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); line-height: 1.2; }
+.vc-chart__title { font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); line-height: 1.2; }
 .vc-chart__subtitle { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 
 /* ---- the map's scores ----------------------------------------------------------------------------- */
@@ -45,15 +45,15 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 .compare-row { padding: 6px 10px; margin: 0 -10px; border-radius: var(--vc-radius-md); }
 /* The run on screen: an ink frame (a selection is ink, never a tint that could read as a state). */
 .compare-row[data-selected="true"] { box-shadow: inset 0 0 0 2px var(--vc-text); }
-.compare-value { grid-area: value; font: var(--vc-weight-bold) var(--fs-lg) / 1 var(--vc-font-text); font-variant-numeric: tabular-nums; color: var(--vc-text); }
+.compare-value { grid-area: value; font: var(--vc-weight-bold) var(--vc-font-size-lg) / 1 var(--vc-font-text); font-variant-numeric: tabular-nums; color: var(--vc-text); }
 .compare-track { grid-area: track; height: 14px; background: var(--vc-bg-subtle); border-radius: var(--vc-radius-xs); overflow: hidden; }
 /* Bars with square ends in the run's series colour; the leaderboard's figure as a dashed outline. */
 .compare-bar { display: block; height: 100%; width: var(--w); background: var(--run-color); }
 .compare-bar[data-run="leaderboard"] { background: repeating-linear-gradient(90deg, var(--vc-text-muted) 0 6px, transparent 6px 10px) top / 100% 2px no-repeat, repeating-linear-gradient(90deg, var(--vc-text-muted) 0 6px, transparent 6px 10px) bottom / 100% 2px no-repeat; border-inline: 2px solid var(--vc-text-muted); }
-.compare-note { grid-area: note; display: inline-flex; align-items: center; gap: 6px; color: var(--vc-text-subtle); font-size: var(--fs-xs); }
+.compare-note { grid-area: note; display: inline-flex; align-items: center; gap: 6px; color: var(--vc-text-subtle); font-size: var(--vc-font-size-sm); }
 .compare-note.verified { color: var(--vc-info-text); }
 .compare-note.verified .vc-icon { color: var(--vc-info-solid); }
-.ref-swatch { display: inline-block; width: calc(13px * 1.1547); height: 13px; clip-path: var(--vc-hex); background: var(--vc-text-muted); }
+.ref-swatch { display: inline-block; width: 13px; height: 13px;  background: var(--vc-text-muted); }
 
 /* ---- where the points go -------------------------------------------------------------------------- */
 .kinds { font-size: var(--vc-font-size-sm); }
@@ -61,9 +61,9 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 .kinds .kind-mark { display: inline-flex; vertical-align: -2px; margin-right: 6px; }
 .kinds tr[data-tone="danger"] .kind-mark { color: var(--vc-danger-solid); }
 .kinds tr[data-tone="warning"] .kind-mark { color: var(--vc-warning-text); }
-.kinds .kind-hint { display: block; color: var(--vc-text-subtle); font-size: var(--fs-xs); font-weight: var(--vc-weight-regular); max-width: 34ch; }
+.kinds .kind-hint { display: block; color: var(--vc-text-subtle); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-regular); max-width: 34ch; }
 /* Terms of stops booked in Python's hash order (the Method tab explains them); kept on phones. */
-.kinds .kind-note { display: block; color: var(--vc-text-muted); font-size: var(--fs-xs); font-weight: var(--vc-weight-regular); max-width: 34ch; }
+.kinds .kind-note { display: block; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-regular); max-width: 34ch; }
 .kinds tr[data-zero="true"] { color: var(--vc-text-subtle); }
 .kinds tr[data-zero="true"] .kind-mark { opacity: 0.45; }
 .kinds .kind-track { position: relative; width: 26%; min-width: 60px; }
@@ -102,15 +102,15 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 .train-pick[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--vc-text); }
 .train-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .train-name strong { font-weight: var(--vc-weight-semibold); white-space: nowrap; }
-.train-name span { color: var(--vc-text-muted); font-size: var(--fs-xs); }
-/* The train's number in an ink hexagon, as on the map. */
+.train-name span { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+/* The train's number in an ink square, as on the map. */
 .train-badge {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: calc(26px * 1.1547); height: 26px; clip-path: var(--vc-hex);
+  width: 26px; height: 26px; 
   background: var(--vc-text); color: var(--vc-surface);
   font: 700 0.78rem / 1 var(--vc-font-text); font-variant-numeric: tabular-nums;
 }
-.train-badge.big { width: calc(40px * 1.1547); height: 40px; font-size: 1.05rem; }
+.train-badge.big { width: 40px; height: 40px; font-size: 1.05rem; }
 .train-status { white-space: nowrap; }
 .train-status[data-tone="late"] { color: var(--vc-warning-text); font-weight: var(--vc-weight-semibold); }
 .train-status[data-tone="blocked"], .train-status[data-tone="lost"], .train-status[data-tone="broken"] { color: var(--vc-danger-text); font-weight: var(--vc-weight-semibold); }
@@ -120,7 +120,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 
 .train-detail.vc-card { padding: 12px 14px; gap: 10px; border-color: var(--vc-border); }
 .train-detail-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.train-detail-head h3 { margin: 0; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--fs-lg); letter-spacing: var(--vc-tracking-heading); }
+.train-detail-head h3 { margin: 0; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
 .train-detail-head p { margin: 2px 0 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 .timetable { font-size: var(--vc-font-size-sm); }
 .timetable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -129,7 +129,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 .stop-mark[data-tone="late"] { color: var(--vc-warning-text); }
 .stop-mark[data-tone="lost"] { color: var(--vc-danger-text); }
 /* A stop the reward function booked in Python's hash order (the Method tab explains it). */
-.stop-note { display: block; color: var(--vc-text-muted); font-size: var(--fs-xs); }
+.stop-note { display: block; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 
 /* ---- events ----------------------------------------------------------------------------------------- */
 .events-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -144,7 +144,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 .event:hover { background: var(--vc-surface-hover); }
 .event-step { font-variant-numeric: tabular-nums; color: var(--vc-text-subtle); text-align: right; }
 .event-text strong { color: var(--vc-text); font-weight: var(--vc-weight-semibold); }
-.event .train-badge { width: calc(22px * 1.1547); height: 22px; font-size: 0.7rem; }
+.event .train-badge { width: 22px; height: 22px; font-size: 0.7rem; }
 .event-row[data-tone="lost"] .event { border-left-color: var(--vc-danger-solid); }
 /* A breakdown (malfunctions on): the danger stripe, hatched like the broken-down train on the map. */
 .event-row[data-tone="broken"] .event { border-left-color: var(--vc-danger-solid); border-left-style: dashed; }
@@ -153,7 +153,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 
 /* ---- method ----------------------------------------------------------------------------------------- */
 .method { max-width: var(--vc-container-prose); }
-.method h3 { margin: 18px 0 6px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--fs-lg); letter-spacing: var(--vc-tracking-heading); }
+.method h3 { margin: 18px 0 6px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); }
 .method h3:first-child { margin-top: 0; }
 .method p { margin: 0 0 8px; }
 .method .muted { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
@@ -179,7 +179,7 @@ button.compare-pick:hover { background: var(--vc-surface-hover); }
 
 /* ---- Story: what the run's dispatcher does, its moments, why it scores what it scores ---------- */
 .story { display: grid; gap: 20px; }
-.story h3 { margin: 0 0 8px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--fs-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); }
+.story h3 { margin: 0 0 8px; font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); letter-spacing: var(--vc-tracking-heading); color: var(--vc-text); }
 .story-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .story-head h3 { margin: 0; }
 .story-intro > p { margin: 8px 0 12px; color: var(--vc-text); line-height: 1.5; max-width: var(--vc-container-prose); }

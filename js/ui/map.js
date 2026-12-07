@@ -1,9 +1,9 @@
-// The rail network of the map on screen and its trains, drawn in SVG on Vici's honeycomb canvas,
-// over the faint squares of the grid the railway is laid out on (which the reader can switch off).
+// The rail network of the map on screen and its trains, drawn in SVG over the faint squares of the
+// grid the railway is laid out on (which the reader can switch off).
 // Tracks, platforms and buffer stops scale with the panel; train markers and labels keep their size
 // on screen, so they stay legible on a projector and on a laptop. Colours come from classes in
 // css/map.css (Vici's tokens), so a theme change repaints the map. Nothing in it is round: trains are
-// flat-top hexagons and curves are 45-degree chamfers.
+// squares, as Vici 2.0 draws every marker, and curves are 45-degree chamfers.
 
 import { h, svg, prefersReducedMotion } from "../dom.js";
 import { trackDrawing } from "../network.js";
@@ -11,27 +11,22 @@ import { trainStatus } from "../sim.js";
 import { trainPoint } from "../glide.js";
 import { networkBox } from "../maps.js";
 
-export const HEX = (r) => [0, 1, 2, 3, 4, 5].map((k) => {
-  const a = (Math.PI / 3) * k;
-  return `${+(r * Math.cos(a)).toFixed(4)},${+(r * Math.sin(a)).toFixed(4)}`;
-}).join(" ");
+/** A square marker of "radius" r (centre to corner along the axes, times 0.88): its four corners as polygon points. */
+export const SQUARE = (r) => {
+  const a = +(r * 0.88).toFixed(4);
+  return `${-a},${-a} ${a},${-a} ${a},${a} ${-a},${a}`;
+};
 
 const MARKER_MIN = 14;  // a train's width on screen: 1.35 cells, at least 14 px, at most 26 px, so
 const MARKER_MAX = 26;  // trains on neighbouring tracks barely overlap
 const NUMBER_MIN = 17;  // below this width the number is left out (the title and the table name it)
 const LABEL_PX = 13;    // station label size on screen
 
-// The grid is on unless the reader switched it off; the browser remembers that choice.
-const GRID_KEY = "dl.grid";
-function gridChosen() {
-  try { return localStorage.getItem(GRID_KEY) !== "off"; } catch { return true; }
-}
-function rememberGrid(on) {
-  try {
-    if (on) localStorage.removeItem(GRID_KEY);
-    else localStorage.setItem(GRID_KEY, "off");
-  } catch { /* storage blocked: the grid is on again next time */ }
-}
+// The grid is on unless the reader switches it off. The choice lives in the page's memory only: a
+// prototype keeps nothing in the browser but the theme and the guide's note (Vici, Nothing is kept).
+let gridOn = true;
+const gridChosen = () => gridOn;
+function rememberGrid(on) { gridOn = on; }
 
 /** Every cell edge of a W × H grid as path data, in cell units: W + 1 lines down, H + 1 across. */
 export function gridPath(W, H) {
@@ -74,10 +69,10 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
   const reduced = prefersReducedMotion();
 
   // The grid the railway is laid out on, W × H square cells, under everything else: a plain canvas
-  // over the grid (the honeycomb stays the page's background around it) and a faint line along
+  // over the grid and a faint line along
   // every cell edge. A track runs through the centre of its cell; a train fills one. It is a layer
   // of its own over the whole panel, lined up with the drawing's cells by layout(), so that it runs
-  // on under the caption and the legend as the honeycomb does, rather than stopping at the drawing.
+  // on under the caption and the legend, rather than stopping at the drawing.
   let gridOn = gridChosen();
   const grid = svg("svg", { class: "map-grid", "aria-hidden": "true", preserveAspectRatio: "none" },
     svg("rect", { class: "grid-canvas", x: 0, y: 0, width: W, height: H }),
@@ -88,13 +83,13 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
   const crossings = svg("g", { class: "map-crossings" }, [...scenario.levelFree].map((cell) => {
     const x = rail.col(cell);
     const y = rail.row(cell);
-    return svg("rect", { class: "level-free", x: x + 0.22, y: y + 0.22, width: 0.56, height: 0.56, rx: 0.08, "vector-effect": "non-scaling-stroke" });
+    return svg("rect", { class: "level-free", x: x + 0.22, y: y + 0.22, width: 0.56, height: 0.56, "vector-effect": "non-scaling-stroke" });
   }));
   const stations = svg("g", { class: "map-stations" });
   const boxes = stationBoxes(rail, network).map((box) => {
     const rect = svg("rect", {
       class: "platform", x: box.x0 + 0.08, y: box.y0 + 0.08, width: box.x1 - box.x0 - 0.16, height: box.y1 - box.y0 - 0.16,
-      rx: 0.12, "vector-effect": "non-scaling-stroke", dataset: { station: box.id }
+      "vector-effect": "non-scaling-stroke", dataset: { station: box.id }
     });
     stations.appendChild(rect);
     box.rect = rect;
@@ -104,9 +99,9 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
   const trainsLayer = svg("g", { class: "map-trains" });
   const markers = scenario.agents.map((a) => {
     const g = svg("g", { class: "train", dataset: { train: a.handle, tone: "ontime", motion: "moving" } },
-      svg("polygon", { class: "train-ring", points: HEX(1.42) }),
-      svg("polygon", { class: "train-alert", points: HEX(1.32) }),
-      svg("polygon", { class: "train-hex", points: HEX(1) }),
+      svg("polygon", { class: "train-ring", points: SQUARE(1.42) }),
+      svg("polygon", { class: "train-alert", points: SQUARE(1.32) }),
+      svg("polygon", { class: "train-body", points: SQUARE(1) }),
       svg("text", { class: "train-num", x: 0, y: 0.05, "text-anchor": "middle", "dominant-baseline": "central" }, String(a.handle)),
       svg("title", {}, ""));
     g.addEventListener("click", () => onSelect?.(a.handle));
@@ -131,7 +126,6 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
   const situationLine = h("div", { class: "cap-situation", id: "map-situation", role: "status", hidden: true }, h("span", { class: "cap-dot", "aria-hidden": "true" }), situationLong, situationShort);
   const caption = h("div", { class: "map-caption" },
     h("div", { class: "cap-line" }, h("span", { class: "run-swatch", "aria-hidden": "true" }), h("strong", { id: "map-run" }, "")),
-    h("div", { class: "cap-sub", id: "map-sub" }, ""),
     situationLine);
   const legend = buildLegend(malfunctions);
   const viewButtons = new Map();
@@ -260,10 +254,6 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
     render(lastT, true);
   }
 
-  function setCaption(text) {
-    caption.querySelector("#map-sub").textContent = text;
-  }
-
   /** The situation line under the caption: { tone, text, short }, or null to hide it. */
   function setSituation(s) {
     const text = s ? s.text : "";
@@ -291,7 +281,7 @@ export function createMap(root, { map, scenario, network, onSelect, malfunctions
   document.addEventListener("vc:themechange", () => render(lastT, true));
   requestAnimationFrame(layout);
 
-  return { setRun, render, select, setCaption, setSituation, layout, setView, setGrid };
+  return { setRun, render, select, setSituation, layout, setView, setGrid };
 }
 
 /** The stations' platform boxes in cell units: [{ id, x0, x1, y0, y1, station }]. */
@@ -366,22 +356,22 @@ export function layoutLabels({ boxes, occupied, W, H, shown, ppu, labelPx = LABE
 }
 
 /**
- * A train as the map draws it, for drawings outside the map: a flat-top hexagon of radius `size` at
+ * A train as the map draws it, for drawings outside the map: a square of "radius" `size` at
  * (x, y) in the drawing's units, with the map's tones (css/map.css) and, if given, its number.
  */
 export function trainGlyph({ x, y, size, tone = "ontime", motion = "moving", number = null, selected = false }) {
   return svg("g", { class: "train", transform: `translate(${x} ${y}) scale(${size})`, dataset: { tone, motion, selected: String(selected) }, "aria-hidden": "true" },
-    svg("polygon", { class: "train-ring", points: HEX(1.42) }),
-    svg("polygon", { class: "train-alert", points: HEX(1.32) }),
-    svg("polygon", { class: "train-hex", points: HEX(1) }),
+    svg("polygon", { class: "train-ring", points: SQUARE(1.42) }),
+    svg("polygon", { class: "train-alert", points: SQUARE(1.32) }),
+    svg("polygon", { class: "train-body", points: SQUARE(1) }),
     number === null ? null : svg("text", { class: "train-num", x: 0, y: 0.05, "text-anchor": "middle", "dominant-baseline": "central" }, String(number)));
 }
 
 /** A train's symbol as the map draws it, for the legend and the Method tab. */
 export function trainSwatch(tone, motion) {
   return svg("svg", { class: "legend-swatch", viewBox: "-1.4 -1.25 2.8 2.5", "aria-hidden": "true", dataset: { tone, motion } },
-    svg("polygon", { class: "train-alert", points: HEX(1.32) }),
-    svg("polygon", { class: "train-hex", points: HEX(1) }));
+    svg("polygon", { class: "train-alert", points: SQUARE(1.32) }),
+    svg("polygon", { class: "train-body", points: SQUARE(1) }));
 }
 
 /**
@@ -394,11 +384,11 @@ export function trackGlyph(kind) {
       svg("path", { class: "grid-lines", d: "M0 0.5 H28 M0 11.5 H28 M2.5 0 V12 M13.5 0 V12 M24.5 0 V12" }));
   }
   if (kind === "platform") {
-    return svg("svg", { class: "legend-line platform", viewBox: "0 0 28 12", "aria-hidden": "true" }, svg("rect", { x: 3, y: 1, width: 22, height: 10, rx: 1.5 }));
+    return svg("svg", { class: "legend-line platform", viewBox: "0 0 28 12", "aria-hidden": "true" }, svg("rect", { x: 3, y: 1, width: 22, height: 10 }));
   }
   if (kind === "crossing") {
     return svg("svg", { class: "legend-line crossing", viewBox: "0 0 28 12", "aria-hidden": "true" },
-      svg("path", { d: "M2 6 H26 M14 -2 V14" }), svg("rect", { class: "level-free", x: 10.5, y: 2.5, width: 7, height: 7, rx: 1 }));
+      svg("path", { d: "M2 6 H26 M14 -2 V14" }), svg("rect", { class: "level-free", x: 10.5, y: 2.5, width: 7, height: 7 }));
   }
   const d = kind === "buffer" ? "M2 6 H20 M20 1 V11" : "M2 9 H26 M8 9 L14 3 H26";
   return svg("svg", { class: `legend-line ${kind}`, viewBox: "0 0 28 12", "aria-hidden": "true" }, svg("path", { d }));
